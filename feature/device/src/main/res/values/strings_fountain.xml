@@ -43,6 +43,7 @@
     </plurals>
     <string name="fountain_chart_title">Drinks over the day</string>
     <string name="fountain_chart_empty">No drink yet today.</string>
+    <string name="fountain_chart_empty_synced">No drink read from the fountain today. A Bluetooth sync brings its latest drinks.</string>
     <plurals name="fountain_chart_description">
         <item quantity="one">Chart of %1$d drink today, by time and duration</item>
         <item quantity="other">Chart of %1$d drinks today, by time and duration</item>
@@ -99,22 +100,28 @@
         <item quantity="other">%1$d with no known duration, on the axis</item>
     </plurals>
 
-    <!-- A CTW3's drink history, synced over the phone's own Bluetooth (issue #104): its card on the fountain page. -->
-    <string name="fountain_sync_title">Drink history</string>
-    <string name="fountain_sync_explain">The fountain keeps its drinks until the phone reads them over Bluetooth. Stay near it while it syncs.</string>
+    <!-- A CTW3's drink history, synced over the phone's own Bluetooth (issues #104, #122): one line at the top of the fountain page. -->
+    <!-- The line before any sync, and what a tap does for TalkBack. -->
     <string name="fountain_sync_button">Sync drinks</string>
+    <string name="fountain_sync_retry_label">Retry</string>
+    <string name="fountain_sync_open_settings_label">Open settings</string>
     <!-- While Android asks for the permission, then once it was refused. Android 12+ calls it Nearby devices. -->
     <string name="fountain_sync_permission_reason">To find the fountain, the app needs the Nearby devices permission.</string>
     <string name="fountain_sync_location_reason">To find the fountain, the app needs the location permission: Android 11 and older ask for it before any Bluetooth search.</string>
-    <string name="fountain_sync_permission_refused">Nearby devices permission refused: the fountain cannot be found without it.</string>
-    <string name="fountain_sync_location_refused">Location permission refused: Android 11 and older cannot search for the fountain without it.</string>
-    <string name="fountain_sync_open_settings">Open settings</string>
+    <string name="fountain_sync_permission_refused">Nearby devices permission refused</string>
+    <string name="fountain_sync_location_refused">Location permission refused</string>
+    <!-- Under a failure: what a tap on the line does. -->
+    <string name="fountain_sync_open_settings">Tap to open settings</string>
+    <string name="fountain_sync_retry">Tap to retry</string>
     <!-- The steps of a sync, in order. -->
     <string name="fountain_sync_searching">Searching for the fountain…</string>
     <string name="fountain_sync_connected">Connected over Bluetooth</string>
-    <plurals name="fountain_sync_reading">
-        <item quantity="one">Reading %1$d drink…</item>
-        <item quantity="other">Reading %1$d drinks…</item>
+    <!-- %1$d: how much of the fountain's history has been read, 0 to 100. -->
+    <string name="fountain_sync_progress">Syncing… %1$d %%</string>
+    <!-- %1$d drinks read so far of the %2$d the fountain announced. -->
+    <plurals name="fountain_sync_read">
+        <item quantity="one">%1$d of %2$d drink read</item>
+        <item quantity="other">%1$d of %2$d drinks read</item>
     </plurals>
     <plurals name="fountain_sync_uploading">
         <item quantity="one">Sending %1$d drink to petkit-local…</item>
@@ -125,20 +132,20 @@
         <item quantity="other">Done: %1$d new drinks</item>
     </plurals>
     <string name="fountain_sync_done_none">Done: no new drinks</string>
-    <!-- Why a sync failed. -->
-    <string name="fountain_sync_bluetooth_unavailable">This phone has no Bluetooth Low Energy, so it cannot sync the fountain.</string>
-    <string name="fountain_sync_bluetooth_off">Bluetooth is off. Turn it on, then sync again.</string>
-    <string name="fountain_sync_not_found">The fountain was not found. Bring the phone close to it and try again.</string>
-    <string name="fountain_sync_secret_refused">The fountain refused the pairing key petkit-local gave. Import it again from PetKit in the panel.</string>
-    <string name="fountain_sync_clock_refused">The fountain refused the time it was given.</string>
-    <string name="fountain_sync_stream_refused">The fountain refused to send its drinks.</string>
-    <string name="fountain_sync_timeout">The fountain stopped answering. Try again closer to it.</string>
-    <string name="fountain_sync_connection_lost">The Bluetooth connection was lost. Try again.</string>
-    <string name="fountain_sync_secret_unknown">petkit-local has no pairing key for this fountain.</string>
-    <string name="fountain_sync_secret_invalid">The pairing key petkit-local holds for this fountain is not valid.</string>
-    <!-- Under the two above when the server gave no message of its own. "Import from PetKit" is the panel's button, in English there. -->
+    <!-- Why a sync failed, in a few words. -->
+    <string name="fountain_sync_bluetooth_unavailable">No Bluetooth LE on this phone</string>
+    <string name="fountain_sync_bluetooth_off">Bluetooth is off</string>
+    <string name="fountain_sync_not_found">Fountain not found</string>
+    <string name="fountain_sync_secret_refused">Pairing key refused by the fountain</string>
+    <string name="fountain_sync_clock_refused">Time refused by the fountain</string>
+    <string name="fountain_sync_stream_refused">The fountain refused to send</string>
+    <string name="fountain_sync_timeout">The fountain stopped answering</string>
+    <string name="fountain_sync_connection_lost">Bluetooth connection lost</string>
+    <string name="fountain_sync_secret_unknown">No pairing key on the server</string>
+    <string name="fountain_sync_secret_invalid">Invalid pairing key on the server</string>
+    <!-- Under the three above when the server gave no message of its own. "Import from PetKit" is the panel's button, in English there. -->
     <string name="fountain_sync_secret_hint">Press Import from PetKit in petkit-local\'s panel, then sync again.</string>
-    <string name="fountain_sync_unsupported">petkit-local cannot sync this fountain\'s drinks.</string>
+    <string name="fountain_sync_unsupported">The server cannot sync this fountain</string>
     <!-- %1$s: why the server could not be reached, or what it refused. -->
     <string name="fountain_sync_server_failed">Sync failed: %1$s</string>
     <!-- When a sync last succeeded on this phone. -->
@@ -146,4 +153,12 @@
     <string name="fountain_sync_last_yesterday">Last synced yesterday at %1$s</string>
     <string name="fountain_sync_last_date">Last synced on %1$s at %2$s</string>
     <string name="fountain_sync_never">Never synced from this phone</string>
+
+    <!-- The badge at the top of a fountain's page: how the phone reaches it now (issue #122). -->
+    <string name="fountain_link_phone">Bluetooth</string>
+    <string name="fountain_link_relay">Relay</string>
+    <string name="fountain_link_server">Server</string>
+    <string name="fountain_link_phone_spoken">Reached over the phone\'s Bluetooth</string>
+    <string name="fountain_link_relay_spoken">Reached through the device relaying it</string>
+    <string name="fountain_link_server_spoken">Reached through the server</string>
 </resources>

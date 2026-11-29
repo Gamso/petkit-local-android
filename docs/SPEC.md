@@ -270,18 +270,25 @@ screen).
   screen's editor. On battery, Continuous and Intermittent stay enabled: a tap is sent, and the
   server's refusal (422 `on_battery`) is said in the banner over the bar, in the app's words.
   Pause works on battery too.
-- **Drink history** (CTW3, issue #104): the fountain keeps its drinks and gives them only over a
-  direct Bluetooth link, so its page has a card with **Sync drinks** ("Synchroniser les
-  passages"). The button is always there; it waits only while a sync runs. Pressed, the card
-  says each step: Searching for the fountain…, Connected over Bluetooth, Reading N drinks…,
-  Sending N drinks to petkit-local…, then Done (N new drinks, or none), or why it failed:
-  Bluetooth off, no Bluetooth LE on the phone, the permission refused (with a way to Android's
-  settings), the fountain not found, petkit-local holding no pairing key (`secret_unknown`, with
-  the server's own words), the fountain refusing the key, the clock or the stream, the fountain no
-  longer answering, the link lost, or the server unreachable. Under it, when a sync last
-  succeeded on this phone. The permissions are asked only on the press, the card saying why. The
-  records newer than what the server holds are uploaded, and the timeline of the days they fall
-  on is read again, so History and the page's activity show them.
+- **Drink history** (CTW3, issues #104, #121, #122): the fountain keeps its drinks and gives them
+  only over a direct Bluetooth link, so the phone reads them and uploads the records newer than
+  what the server holds; the timeline of the days they fall on is read again, and the page counts
+  and charts them like a W7H's (today's drinks and average duration, the 24-hour chart, the
+  activity), its empty chart pointing at the sync rather than saying the fountain keeps nothing.
+  The sync is one line at the top of the page, as in PetKit's app: it starts by itself when the
+  page opens if Android already allows Bluetooth (never asking on open), and says each step in a
+  few words: Searching for the fountain…, Connected over Bluetooth, Syncing… N % (with "N of M
+  drinks read"), Sending N drinks to petkit-local…, then Done (N new drinks, or none), or why it
+  failed: Bluetooth off, no Bluetooth LE on the phone, the permission refused (a tap opens
+  Android's settings), the fountain not found, no pairing key on the server (`secret_unknown`,
+  with the server's own words), the fountain refusing the key, the clock or the stream, the
+  fountain no longer answering, the link lost, or the server unreachable. Its second row says
+  when a sync last succeeded on this phone. A tap syncs again (asking for the permission first
+  when needed); it takes no tap only while a sync runs.
+- **Link badge** (CTW3, issue #122): beside the sync line, how the phone reaches the fountain
+  now: **Bluetooth** while the drink sync holds a direct link, **Relay** otherwise (through its
+  parent). The rule also knows **Server** (a fountain on Wi-Fi), but only a fountain the phone
+  syncs shows the badge: elsewhere the link never changes and the status or relay line says it.
 
 ## 6. Cross-cutting behaviour
 

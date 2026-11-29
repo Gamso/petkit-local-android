@@ -261,20 +261,20 @@ object FountainFixtures {
 
     val sent = CommandResult.Sent(CommandDelivery.Mqtt)
 
-    /** The drink sync card's states, from idle to done: each one a golden (FountainScreenshotTest). */
+    /** The drink sync line's states, from idle to done: each one a golden (FountainScreenshotTest). */
     val syncProgress: List<DrinkSyncState> = listOf(
         DrinkSyncState(),
         DrinkSyncState(lastSync = now.minus(java.time.Duration.ofHours(13).plusMinutes(20))),
         DrinkSyncState(askingPermission = true),
         DrinkSyncState(step = DrinkSyncStep.Searching),
         DrinkSyncState(step = DrinkSyncStep.Connected),
-        DrinkSyncState(step = DrinkSyncStep.Reading(14)),
+        DrinkSyncState(step = DrinkSyncStep.Reading(14, read = 3)),
         DrinkSyncState(step = DrinkSyncStep.Uploading(3)),
         DrinkSyncState(step = DrinkSyncStep.Done(12), lastSync = now),
         DrinkSyncState(step = DrinkSyncStep.Done(0), lastSync = now),
     )
 
-    /** Every reason a sync fails, as the card says it. */
+    /** Every reason a sync fails, as the line says it. */
     val syncFailures: List<DrinkSyncState> = listOf(
         FountainLinkFailure.BluetoothUnavailable,
         FountainLinkFailure.BluetoothOff,

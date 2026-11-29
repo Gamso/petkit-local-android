@@ -47,8 +47,11 @@ class Ctw3Session(
     private val frames = Channel<PetkitFrame>(Channel.UNLIMITED)
     private var sequence = 0
 
-    /** Runs the session; [onReading] hears how many drinks the fountain announced. */
-    suspend fun run(onReading: suspend (Int) -> Unit): List<DrinkRecord> = coroutineScope {
+    /**
+     * Runs the session; [onReading] hears how many drinks the fountain announced (`announced`),
+     * first with none `read`, then again each time a batch of the stream comes whole.
+     */
+    suspend fun run(onReading: suspend (read: Int, announced: Int) -> Unit): List<DrinkRecord> = coroutineScope {
         val reader = launch { readNotifications() }
         try {
             for (step in STEPS) {
@@ -59,11 +62,12 @@ class Ctw3Session(
             val bytes =
                 Ctw3Payloads.historyBytes(history) ?: fail(FountainLinkFailure.ConnectionLost, "short 212 reply")
             if (bytes == 0L) return@coroutineScope emptyList()
-            onReading((bytes / Ctw3Payloads.RECORD_LEN).toInt())
+            val announced = (bytes / Ctw3Payloads.RECORD_LEN).toInt()
+            onReading(0, announced)
             val setting =
                 request(Ctw3Cmd.STREAM_SETTING, Ctw3Payloads.streamSetting(Ctw3Payloads.STREAM_BATCH, link.mtu))
             if (setting.firstOrNull()?.toInt() != OK) fail(FountainLinkFailure.StreamRefused, "the fountain refused 80")
-            stream(bytes)
+            stream(bytes) { read -> onReading(read.coerceAtMost(announced), announced) }
         } finally {
             reader.cancel()
         }
@@ -114,8 +118,11 @@ class Ctw3Session(
         fail(FountainLinkFailure.Timeout, "no answer to $cmd")
     }
 
-    /** The stream after a 80 accepted: packets in batches, each batch checked, until the 69. */
-    private suspend fun stream(announced: Long): List<DrinkRecord> {
+    /**
+     * The stream after a 80 accepted: packets in batches, each batch checked, until the 69.
+     * [onBatch] hears how many records have come whole, after each batch the 67 found complete.
+     */
+    private suspend fun stream(announced: Long, onBatch: suspend (Int) -> Unit): List<DrinkRecord> {
         val stream = StreamBatches()
         while (true) {
             val frame = withTimeoutOrNull(timing.streamIdleMs) { receive() }
@@ -132,7 +139,10 @@ class Ctw3Session(
                 frame.cmd == Ctw3Cmd.STREAM_CHECK -> {
                     val (bitmap, complete) = stream.check()
                     link.write(PetkitFrames.encode(Ctw3Cmd.STREAM_CHECK, PetkitFrame.RESPONSE, frame.seq, bitmap))
-                    if (complete) stream.commit()
+                    if (complete) {
+                        stream.commit()
+                        onBatch(stream.records.size)
+                    }
                 }
 
                 frame.cmd == Ctw3Cmd.STREAM_END -> {

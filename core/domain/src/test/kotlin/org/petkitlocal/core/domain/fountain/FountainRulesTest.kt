@@ -17,6 +17,7 @@ import org.petkitlocal.core.domain.DayOnlyTimeline
 import org.petkitlocal.core.domain.ListOnlyPets
 import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.devicepage.DrinkRecording
 import org.petkitlocal.core.domain.devicepage.PageFixtures.at
 import org.petkitlocal.core.domain.devicepage.PageFixtures.binary
 import org.petkitlocal.core.domain.devicepage.PageFixtures.device
@@ -172,6 +173,29 @@ class FountainRulesTest {
         number("ctw3_sleep_time", 600.0),
         type = "ctw3",
     ).copy(connection = DeviceConnection.Ble, parentId = 2001)
+
+    @Test
+    fun `a CTW3 records the drinks the phone synced, counted and charted like a W7H's`() {
+        val synced = listOf(
+            item(41, 3003, at(9, 0), TimelineCategory.Drinking, duration = 13),
+            item(40, 3003, at(7, 30), TimelineCategory.Drinking, duration = 21),
+        )
+        val before = listOf(item(39, 3003, at(20, 0, yesterday), TimelineCategory.Drinking, duration = 8))
+        val page = FountainRules.page(ctw3(mode = 2), pets, synced + todayItems, before, paris)
+
+        assertTrue(page.recordsDrinks)
+        assertEquals(DrinkRecording.PhoneSync, page.drinkRecording)
+        assertEquals(DrinkStats(2, 17), page.today)
+        assertEquals(DrinkStats(1, 8), page.yesterday)
+        assertEquals(listOf(450, 540), page.drinks.map { it.minuteOfDay })
+        assertEquals(listOf(41L, 40L), page.activity.map { it.item.id })
+        // The fountain does not know who drank: no pet row.
+        assertTrue(page.perPet.isEmpty())
+        // Nothing synced yet: the drink sections are shown, empty.
+        val empty = FountainRules.page(ctw3(mode = 2), pets, emptyList(), emptyList(), paris)
+        assertTrue(empty.recordsDrinks)
+        assertEquals(DrinkStats(0, null), empty.today)
+    }
 
     private fun number(key: String, value: Double) =
         Entity(key, key, EntityComponent.Number, EntityValue.Number(value), unit = "s", settable = true)
