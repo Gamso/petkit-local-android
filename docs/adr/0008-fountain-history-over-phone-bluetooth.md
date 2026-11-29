@@ -23,8 +23,10 @@ otherwise talks to nothing but the user's server (SPEC.md §1).
   fountain's address and secret (`GET /accessories/{id}/ble-sync`), and the records
   (`POST /accessories/{id}/drinks`), which become drinking cards like the relay's. The app keeps
   nothing but the time of its last sync.
-- Only on the owner's press (Sync drinks on the fountain page), never in the background: no
-  scanning, no Bluetooth permission until then.
+- Only while the fountain's page is shown, never in the background. As first decided, only on the
+  owner's press; since issue #122, as PetKit's app does, also by itself when that page opens, but
+  only if Android already allows Bluetooth: opening the page never asks for the permission, which
+  is asked only when the sync line is tapped.
 - Android's own `BluetoothGatt` API, no library. The radio is behind `BleTransport` (core:data), so
   the session is replayed against a scripted fountain in unit tests, and a debug build's
   end-to-end tests can put one in place of the radio (`EndToEndBleTransport`, never set by the
@@ -37,7 +39,7 @@ otherwise talks to nothing but the user's server (SPEC.md §1).
 - The app needs the nearby-devices permissions from Android 12 (`BLUETOOTH_SCAN` with
   `neverForLocation`, `BLUETOOTH_CONNECT`), and precise location on Android 10 and 11, where a scan
   requires it. Bluetooth LE is declared optional: a phone without it installs the app and says so
-  when Sync drinks is pressed.
+  when a sync is tried.
 - Nothing of the session can be verified on an emulator: the protocol is pinned by unit tests built
   from the bytecode, and confirmed only on a phone beside a real fountain.
 - A second channel besides the server exists, limited to one fountain the owner stands next to,

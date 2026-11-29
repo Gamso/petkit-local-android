@@ -99,7 +99,12 @@ class PetkitFramesTest {
 
         assertEquals(FountainReadResult.Success(listOf(DrinkRecord(1, 5))), result)
         assertEquals(
-            listOf(FountainLinkProgress.Searching, FountainLinkProgress.Connected, FountainLinkProgress.Reading(1)),
+            listOf(
+                FountainLinkProgress.Searching,
+                FountainLinkProgress.Connected,
+                FountainLinkProgress.Reading(drinks = 1, read = 0),
+                FountainLinkProgress.Reading(drinks = 1, read = 1),
+            ),
             progress,
         )
         assertTrue(fountain.closed)

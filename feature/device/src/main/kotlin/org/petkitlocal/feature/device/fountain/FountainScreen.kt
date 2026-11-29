@@ -2,19 +2,23 @@ package org.petkitlocal.feature.device.fountain
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.time.Instant
 import kotlinx.coroutines.delay
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
@@ -66,7 +70,7 @@ data class FountainCallbacks(
     val onSave: (key: String, value: EntityValue) -> Unit = { _, _ -> },
     val onPetFilter: (Long?) -> Unit = {},
     val onHotspot: (DevicePart?) -> Unit = {},
-    /** The drink history card's Sync drinks. */
+    /** The header's drink sync line, tapped: a sync starts (again). */
     val onSyncDrinks: () -> Unit = {},
     /** Android's page for this app, where a refused Bluetooth permission is allowed. */
     val onOpenAppSettings: () -> Unit = {},
@@ -118,11 +122,12 @@ internal fun FountainRoute(navigation: DeviceNavigation, viewModel: FountainView
 private const val TICK_MS = 60_000L
 
 /**
- * The fountain page: header with the settings gear; under it the battery and the features that
- * are on, and for a Bluetooth fountain when it was seen and through which device (online or not);
+ * The fountain page: header with the settings gear; under it a CTW3's drink sync line and the
+ * badge saying how the phone reaches the fountain, the battery and the features that are on, and
+ * for a Bluetooth fountain when it was seen and through which device (online or not);
  * a camera's live card; the hero with the parts the model has, the live status line, today against yesterday, the
  * drinks' 24-hour chart and the day's activity on a fountain that records them (a CTW3's are those
- * the phone synced over its Bluetooth, the card above saying how), a camera's recent
+ * the phone synced over its Bluetooth), a camera's recent
  * clips, and the action sheet every device screen shares. When the server lets the fountain's
  * mode be set, the sheet's collapsed row is the mode selector, every action behind More; a
  * cordless fountain's battery mode there opens its times, and their editors over them.
@@ -218,7 +223,7 @@ private fun LazyListScope.fountainContent(
     callbacks: FountainCallbacks,
     live: LiveCardUi,
 ) {
-    item(key = "top") { FountainTop(page, uiState.now, navigation, live, callbacks.onHotspot) }
+    item(key = "top") { FountainTop(page, uiState, navigation, live, callbacks) }
     item(key = "status") {
         Column(Modifier.gutter(), verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs)) {
             DeviceStatusLine(
@@ -232,18 +237,6 @@ private fun LazyListScope.fountainContent(
             )
             if (page.device.isCamera) PartAlerts(page.hotspots, callbacks.onHotspot)
             RefreshBanner(uiState.offline, uiState.refreshError)
-        }
-    }
-    if (uiState.syncsDrinks) {
-        item(key = "drink-sync") {
-            DrinkSyncCard(
-                state = uiState.drinkSync,
-                today = uiState.now.atZone(uiState.zone).toLocalDate(),
-                zone = uiState.zone,
-                onSync = callbacks.onSyncDrinks,
-                onOpenSettings = callbacks.onOpenAppSettings,
-                modifier = Modifier.gutter(),
-            )
         }
     }
     if (page.recordsDrinks || page.pumpTodaySec != null) {
@@ -282,16 +275,17 @@ private fun LazyListScope.fountainContent(
 }
 
 /**
- * The page's top, on its tint: the header, the battery and the features that are on, a Bluetooth
- * fountain's freshness through its relay, a camera's live card, and the hero.
+ * The page's top, on its tint: the header; a CTW3's drink sync line with the badge saying how the
+ * phone reaches the fountain; the battery and the features that are on, a Bluetooth fountain's
+ * freshness through its relay, a camera's live card, and the hero.
  */
 @Composable
 private fun FountainTop(
     page: FountainPage,
-    now: Instant,
+    uiState: FountainUiState,
     navigation: DeviceNavigation,
     live: LiveCardUi,
-    onHotspot: (DevicePart?) -> Unit,
+    callbacks: FountainCallbacks,
 ) {
     PageTop(PkTheme.colors.heroFountain) {
         DeviceHeader(
@@ -299,12 +293,13 @@ private fun FountainTop(
             onBack = navigation.onBack,
             onOpenSettings = { navigation.onOpenSettings(page.device.id) },
         )
+        FountainLinkRow(uiState, callbacks)
         FountainStatusChips(page.battery, page.modes, Modifier.padding(top = PkTheme.spacing.xs))
         page.relay?.let { relay ->
             RelayFreshness(
                 relay = relay,
                 lastSeen = page.device.lastSeen,
-                now = now,
+                now = uiState.now,
                 onOpen = { navigation.onOpenDevice(relay.id) },
                 modifier = Modifier.padding(top = PkTheme.spacing.xs),
             )
@@ -314,11 +309,33 @@ private fun FountainTop(
             DeviceHero(
                 hotspots = page.hotspots,
                 anchors = ::fountainAnchor,
-                onHotspot = onHotspot,
+                onHotspot = callbacks.onHotspot,
                 modifier = Modifier.padding(top = PkTheme.spacing.xs),
                 photo = heroPhoto(page.device),
             ) { FountainIllustration(Modifier.fillMaxSize()) }
         }
+    }
+}
+
+/**
+ * A CTW3's drink sync line on the left, and the badge saying how the phone reaches the fountain
+ * on the right, as PetKit's app has them. Only on a fountain the phone syncs: elsewhere the link
+ * never changes, and the status line (Wi-Fi) or the relay's line (Bluetooth) already says it.
+ */
+@Composable
+private fun FountainLinkRow(uiState: FountainUiState, callbacks: FountainCallbacks) {
+    val link = uiState.link?.takeIf { uiState.syncsDrinks } ?: return
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        DrinkSyncLine(
+            state = uiState.drinkSync,
+            today = uiState.now.atZone(uiState.zone).toLocalDate(),
+            zone = uiState.zone,
+            onSync = callbacks.onSyncDrinks,
+            onOpenSettings = callbacks.onOpenAppSettings,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(PkTheme.spacing.xs))
+        FountainLinkBadge(link)
     }
 }
 
@@ -339,11 +356,13 @@ object FountainTestTags {
     const val BATTERY_MODE = "fountain:battery-mode"
     const val BATTERY_MODE_DIALOG = "fountain:battery-mode-dialog"
 
-    /** A CTW3's drink history card, its step or reason, its last sync and its Sync drinks. */
+    /** A CTW3's drink sync line (tapped to sync), its step or reason, and its last sync or hint. */
     const val DRINK_SYNC = "fountain:drink-sync"
     const val DRINK_SYNC_STATUS = "fountain:drink-sync:status"
     const val DRINK_SYNC_LAST = "fountain:drink-sync:last"
-    const val DRINK_SYNC_BUTTON = "fountain:drink-sync:button"
+
+    /** The badge saying how the phone reaches the fountain. */
+    const val LINK = "fountain:link"
 
     /** An option of the mode selector, by its value (`smart`, `continuous`...). */
     fun mode(option: String): String = "fountain:mode:$option"

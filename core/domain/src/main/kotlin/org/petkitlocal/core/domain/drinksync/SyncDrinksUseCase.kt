@@ -17,8 +17,15 @@ sealed interface DrinkSyncStep {
 
     data object Connected : DrinkSyncStep
 
-    /** The fountain is sending the [drinks] records it holds. */
-    data class Reading(val drinks: Int) : DrinkSyncStep
+    /** The fountain is sending the [drinks] records it holds, [read] of which have come so far. */
+    data class Reading(val drinks: Int, val read: Int = 0) : DrinkSyncStep {
+        /** How far the reading is, 0 to 100. */
+        val percent: Int get() = if (drinks <= 0) 0 else read.coerceIn(0, drinks) * PERCENT / drinks
+
+        private companion object {
+            const val PERCENT = 100
+        }
+    }
 
     /** Sending the [drinks] records newer than what the server holds. */
     data class Uploading(val drinks: Int) : DrinkSyncStep
@@ -157,7 +164,7 @@ class SyncDrinksUseCase @Inject constructor(
     private fun FountainLinkProgress.toStep(): DrinkSyncStep = when (this) {
         FountainLinkProgress.Searching -> DrinkSyncStep.Searching
         FountainLinkProgress.Connected -> DrinkSyncStep.Connected
-        is FountainLinkProgress.Reading -> DrinkSyncStep.Reading(drinks)
+        is FountainLinkProgress.Reading -> DrinkSyncStep.Reading(drinks, read)
     }
 
     companion object {

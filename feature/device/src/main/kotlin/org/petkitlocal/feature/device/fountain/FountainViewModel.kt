@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -38,6 +39,7 @@ import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.core.domain.drinksync.ObserveLastDrinkSyncUseCase
 import org.petkitlocal.core.domain.drinksync.SyncDrinksUseCase
+import org.petkitlocal.core.domain.fountain.FountainLink
 import org.petkitlocal.core.domain.fountain.FountainPage
 import org.petkitlocal.core.domain.fountain.ObserveFountainUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
@@ -95,27 +97,32 @@ data class FountainUiState(
 
     /** Whether the page offers to sync the drinks over Bluetooth: a CTW3 ([DrinkSyncRules]). */
     val syncsDrinks: Boolean get() = page?.device?.let(DrinkSyncRules::canSync) == true
+
+    /** How the phone reaches the fountain now, for the header's badge; null until the page is read. */
+    val link: FountainLink? get() = page?.device?.let { FountainLink.of(it, drinkSync.step) }
 }
 
 /**
- * The drink sync's card: what the last press is doing or did ([step], null before the first one),
- * whether Android is being asked for the Bluetooth permissions, and when a sync last succeeded on
- * this phone.
+ * The drink sync's line in the header: what the last sync is doing or did ([step], null before
+ * the first one), whether Android is being asked for the Bluetooth permissions, and when a sync
+ * last succeeded on this phone.
  */
 data class DrinkSyncState(
     val step: DrinkSyncStep? = null,
     val askingPermission: Boolean = false,
     val lastSync: Instant? = null,
 ) {
-    /** From the press until the sync is over: the button waits meanwhile. */
+    /** From the start until the sync is over: the line takes no tap meanwhile. */
     val running: Boolean
         get() = askingPermission || (step != null && step !is DrinkSyncStep.Done && step !is DrinkSyncStep.Failed)
 }
 
 /**
  * The fountain page. It observes the cache only (ADR 0002), keeps the live socket open while
- * shown, and refreshes when it opens. Actions, their confirmation and the mode chips go through
- * the device screens' shared [DeviceCommandController]: nothing changes on screen but its feedback
+ * shown, and refreshes when it opens. A CTW3's drinks are synced as the page opens when Android
+ * already allows Bluetooth; Android is asked only when the sync line is tapped. Actions, their
+ * confirmation and the mode chips go through the device screens' shared
+ * [DeviceCommandController]: nothing changes on screen but its feedback
  * until the device's next report. A mode tapped on the bottom bar shows as pending, the selection
  * staying on what the fountain reported, until its report carries the new mode. A mode tapped on
  * battery is sent all the same: the server is the one that knows, and its refusal is the banner.
@@ -125,7 +132,7 @@ data class DrinkSyncState(
 @Suppress("TooManyFunctions") // One function per user intent (ARCHITECTURE.md §3).
 class FountainViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    observeFountain: ObserveFountainUseCase,
+    private val observeFountain: ObserveFountainUseCase,
     observeLiveUpdates: ObserveLiveUpdatesUseCase,
     private val refreshPage: RefreshDevicePageUseCase,
     runAction: RunDeviceActionUseCase,
@@ -155,7 +162,7 @@ class FountainViewModel @Inject constructor(
     }
 
     val uiState: StateFlow<FountainUiState> = combine(
-        day.flatMapLatest { observeFountain(deviceId, it) },
+        pages(),
         observeLiveUpdates(),
         commands.state,
         pageState,
@@ -172,6 +179,20 @@ class FountainViewModel @Inject constructor(
 
     init {
         onRefresh()
+        viewModelScope.launch { syncOnOpen() }
+    }
+
+    private fun pages(): Flow<FountainPage?> = day.flatMapLatest { observeFountain(deviceId, it) }
+
+    /**
+     * Syncs a CTW3's drinks as the page opens, as PetKit's app does, once the cache holds the
+     * fountain. Only when Android already allows Bluetooth: opening a page never asks for it.
+     */
+    private suspend fun syncOnOpen() {
+        val device = pages().filterNotNull().first().device
+        // A tap that came first (or Android being asked) wins.
+        val untouched = drinkSync.value.step == null && !drinkSync.value.running
+        if (untouched && DrinkSyncRules.canSync(device) && bluetoothAccess.granted()) startSync()
     }
 
     fun onRefresh() {
@@ -251,9 +272,9 @@ class FountainViewModel @Inject constructor(
     }
 
     /**
-     * Sync drinks: the fountain's history read over the phone's Bluetooth and sent to the server,
-     * the card saying each step. Without the Bluetooth permissions, Android is asked first (the
-     * card says why); a press while a sync runs does nothing.
+     * The sync line tapped: the fountain's history read over the phone's Bluetooth and sent to the
+     * server, the line saying each step. Without the Bluetooth permissions, Android is asked first
+     * (the line says why); a tap while a sync runs does nothing.
      */
     fun onSyncDrinks() {
         if (drinkSync.value.running) return
@@ -265,7 +286,7 @@ class FountainViewModel @Inject constructor(
         startSync()
     }
 
-    /** Android's answer about the Bluetooth permissions: allowed, the sync starts; refused, the card says so. */
+    /** Android's answer about the Bluetooth permissions: allowed, the sync starts; refused, the line says so. */
     fun onBluetoothPermissionResult(granted: Boolean) {
         drinkSync.update { it.copy(askingPermission = false) }
         if (granted) {

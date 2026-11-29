@@ -1,12 +1,15 @@
 package org.petkitlocal.feature.device.fountain
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -32,9 +36,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import org.petkitlocal.core.designsystem.component.PkButton
-import org.petkitlocal.core.designsystem.component.PkButtonStyle
-import org.petkitlocal.core.designsystem.component.PkCard
 import org.petkitlocal.core.designsystem.icon.PkIcons
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.drinksync.DrinkSyncFailure
@@ -43,18 +44,18 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.feature.device.R
 import org.petkitlocal.feature.device.common.currentLocale
 import org.petkitlocal.feature.device.common.errorText
-import org.petkitlocal.feature.device.litter.CardTitle
 
 /**
- * A CTW3's drink history (issue #104): the fountain keeps its drinks and gives them only over a
- * direct Bluetooth link, so the phone reads them and sends them to the server. The card says where
- * a sync stands, step by step (Searching for the fountain, Connected over Bluetooth, Reading N
- * drinks, Done), or why it failed, and when one last succeeded on this phone. Its button is always
- * there: what keeps a sync from running is said on the card once pressed, never by a grey button;
- * it waits only while a sync runs.
+ * A CTW3's drink sync as one line at the top of its page (issues #104, #122, after PetKit's app):
+ * the fountain keeps its drinks and gives them only over a direct Bluetooth link, so the phone
+ * reads them and sends them to the server. The sync starts by itself when the page opens and
+ * Android already allows Bluetooth; the line says where it stands (searching, connected, the
+ * percentage read, sending, done) or why it failed in a few words, and when one last succeeded
+ * on this phone. A tap starts it again, or opens Android's settings when the permission was
+ * refused; it takes no tap only while a sync runs.
  */
 @Composable
-internal fun DrinkSyncCard(
+internal fun DrinkSyncLine(
     state: DrinkSyncState,
     today: LocalDate,
     zone: ZoneId,
@@ -62,96 +63,81 @@ internal fun DrinkSyncCard(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PkCard(modifier.fillMaxWidth().testTag(FountainTestTags.DRINK_SYNC)) {
-        CardTitle(stringResource(R.string.fountain_sync_title))
-        Text(
-            stringResource(R.string.fountain_sync_explain),
-            style = PkTheme.typography.bodyMedium,
-            color = PkTheme.colors.onSurfaceMuted,
-            modifier = Modifier.padding(top = PkTheme.spacing.xs),
-        )
-        SyncStatus(state, onOpenSettings, Modifier.padding(top = PkTheme.spacing.s))
-        Text(
-            lastSyncText(state.lastSync, today, zone),
-            style = PkTheme.typography.labelMedium,
-            color = PkTheme.colors.onSurfaceMuted,
-            modifier = Modifier
-                .padding(top = PkTheme.spacing.s)
-                .testTag(FountainTestTags.DRINK_SYNC_LAST),
-        )
-        PkButton(
-            text = stringResource(R.string.fountain_sync_button),
-            onClick = onSync,
-            enabled = !state.running,
-            icon = PkIcons.Bluetooth,
-            modifier = Modifier
-                .padding(top = PkTheme.spacing.s)
-                .fillMaxWidth()
-                .testTag(FountainTestTags.DRINK_SYNC_BUTTON),
-        )
-    }
-}
-
-/** The step, or the reason, in a band TalkBack announces as it changes; nothing before the first press. */
-@Composable
-private fun SyncStatus(state: DrinkSyncState, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val step = state.step
+    val opensSettings = step.isPermissionRefused()
     val colors = PkTheme.colors
-    val failed = step is DrinkSyncStep.Failed
-    if (step == null && !state.askingPermission) return
-    val (container, content) = when {
-        failed -> colors.warningContainer to colors.onWarningContainer
-        step is DrinkSyncStep.Done -> colors.accentContainer to colors.onAccentContainer
-        else -> colors.surfaceMuted to colors.onSurface
-    }
+    val tint = if (step is DrinkSyncStep.Failed) colors.onWarningContainer else colors.onSurface
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .fillMaxWidth()
             .clip(PkTheme.shapes.tile)
-            .background(container)
-            .padding(horizontal = PkTheme.spacing.m, vertical = PkTheme.spacing.s)
+            .background(if (step is DrinkSyncStep.Failed) colors.warningContainer else colors.surface)
+            .clickable(
+                enabled = !state.running,
+                onClickLabel = stringResource(clickLabel(step)),
+                role = Role.Button,
+                onClick = if (opensSettings) onOpenSettings else onSync,
+            )
+            .defaultMinSize(minHeight = PkTheme.spacing.minTouchTarget)
+            .padding(horizontal = PkTheme.spacing.s, vertical = PkTheme.spacing.xxs)
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
-            .testTag(FountainTestTags.DRINK_SYNC_STATUS),
+            .testTag(FountainTestTags.DRINK_SYNC),
     ) {
-        StatusIcon(state, content)
-        Spacer(Modifier.width(PkTheme.spacing.s))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.xxs)) {
-            Text(statusText(state), style = PkTheme.typography.labelLarge, color = content)
-            detailText(step)?.let { Text(it, style = PkTheme.typography.labelMedium, color = content) }
-            if (step.isPermissionRefused()) {
-                PkButton(
-                    text = stringResource(R.string.fountain_sync_open_settings),
-                    onClick = onOpenSettings,
-                    style = PkButtonStyle.Text,
-                )
-            }
+        StatusIcon(state, tint)
+        Spacer(Modifier.width(PkTheme.spacing.xs))
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                statusText(state),
+                style = PkTheme.typography.labelLarge,
+                color = tint,
+                modifier = Modifier.testTag(FountainTestTags.DRINK_SYNC_STATUS),
+            )
+            Text(
+                detailText(state, today, zone),
+                style = PkTheme.typography.labelMedium,
+                color = if (step is DrinkSyncStep.Failed) tint else colors.onSurfaceMuted,
+                modifier = Modifier.testTag(FountainTestTags.DRINK_SYNC_LAST),
+            )
         }
     }
 }
 
 @Composable
 private fun StatusIcon(state: DrinkSyncState, tint: Color) {
-    val icon: ImageVector? = when (state.step) {
-        is DrinkSyncStep.Done -> PkIcons.Check
-        is DrinkSyncStep.Failed -> PkIcons.Warning
-        DrinkSyncStep.Connected, is DrinkSyncStep.Reading, is DrinkSyncStep.Uploading -> PkIcons.Bluetooth
+    val step = state.step
+    val icon: ImageVector? = when {
+        state.askingPermission -> PkIcons.Bluetooth
+        step == null -> PkIcons.Sync
+        step is DrinkSyncStep.Done -> PkIcons.Check
+        step is DrinkSyncStep.Failed -> PkIcons.Warning
+        step == DrinkSyncStep.Connected -> PkIcons.Bluetooth
         else -> null
     }
-    if (icon != null) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-    } else {
-        SearchingIndicator()
+    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+        when {
+            icon != null -> Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+
+            step is DrinkSyncStep.Reading -> CircularProgressIndicator(
+                progress = { step.percent / PERCENT },
+                color = PkTheme.colors.accent,
+                trackColor = PkTheme.colors.surfaceMuted,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp),
+            )
+
+            else -> WorkingIndicator()
+        }
     }
 }
 
 /**
- * The spinner while the fountain is searched for. Still in inspection mode (previews, screenshot
- * tests): animated, it never lets Robolectric's looper go idle and the capture hangs.
+ * The spinner while the fountain is searched for, or the drinks sent. Still in inspection mode
+ * (previews, screenshot tests): animated, it never lets Robolectric's looper go idle and the
+ * capture hangs.
  */
 @Composable
-private fun SearchingIndicator() {
-    val modifier = Modifier.size(20.dp)
+private fun WorkingIndicator() {
+    val modifier = Modifier.size(18.dp)
     if (LocalInspectionMode.current) {
         CircularProgressIndicator(
             progress = { STILL_PROGRESS },
@@ -165,31 +151,48 @@ private fun SearchingIndicator() {
 }
 
 private const val STILL_PROGRESS = 0.25f
+private const val PERCENT = 100f
+
+/** What a tap does, for TalkBack: sync, sync again, retry, or open Android's settings. */
+@StringRes
+private fun clickLabel(step: DrinkSyncStep?): Int = when {
+    step.isPermissionRefused() -> R.string.fountain_sync_open_settings_label
+    step is DrinkSyncStep.Failed -> R.string.fountain_sync_retry_label
+    else -> R.string.fountain_sync_button
+}
 
 @Composable
 private fun statusText(state: DrinkSyncState): String {
     val nearby = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    return when (val step = state.step) {
-        null -> stringResource(
+    val step = state.step
+    return when {
+        state.askingPermission -> stringResource(
             if (nearby) R.string.fountain_sync_permission_reason else R.string.fountain_sync_location_reason,
         )
 
-        DrinkSyncStep.Searching -> stringResource(R.string.fountain_sync_searching)
+        step == null -> stringResource(R.string.fountain_sync_button)
 
-        DrinkSyncStep.Connected -> stringResource(R.string.fountain_sync_connected)
-
-        is DrinkSyncStep.Reading -> pluralStringResource(R.plurals.fountain_sync_reading, step.drinks, step.drinks)
-
-        is DrinkSyncStep.Uploading -> pluralStringResource(R.plurals.fountain_sync_uploading, step.drinks, step.drinks)
-
-        is DrinkSyncStep.Done -> if (step.newDrinks == 0) {
-            stringResource(R.string.fountain_sync_done_none)
-        } else {
-            pluralStringResource(R.plurals.fountain_sync_done, step.newDrinks, step.newDrinks)
-        }
-
-        is DrinkSyncStep.Failed -> failureText(step.reason, nearby)
+        else -> stepText(step, nearby)
     }
+}
+
+@Composable
+private fun stepText(step: DrinkSyncStep, nearby: Boolean): String = when (step) {
+    DrinkSyncStep.Searching -> stringResource(R.string.fountain_sync_searching)
+
+    DrinkSyncStep.Connected -> stringResource(R.string.fountain_sync_connected)
+
+    is DrinkSyncStep.Reading -> stringResource(R.string.fountain_sync_progress, step.percent)
+
+    is DrinkSyncStep.Uploading -> pluralStringResource(R.plurals.fountain_sync_uploading, step.drinks, step.drinks)
+
+    is DrinkSyncStep.Done -> if (step.newDrinks == 0) {
+        stringResource(R.string.fountain_sync_done_none)
+    } else {
+        pluralStringResource(R.plurals.fountain_sync_done, step.newDrinks, step.newDrinks)
+    }
+
+    is DrinkSyncStep.Failed -> failureText(step.reason, nearby)
 }
 
 @Composable
@@ -211,7 +214,7 @@ private fun failureText(reason: DrinkSyncFailure, nearby: Boolean): String = whe
     is DrinkSyncFailure.Server -> stringResource(R.string.fountain_sync_server_failed, errorText(reason.error))
 }
 
-/** What each way the link failed says (a refused permission names location before Android 12). */
+/** What each way the link failed says, in a few words (a refused permission names location before Android 12). */
 private val LINK_FAILURE_TEXTS: Map<FountainLinkFailure, Int> = mapOf(
     FountainLinkFailure.BluetoothUnavailable to R.string.fountain_sync_bluetooth_unavailable,
     FountainLinkFailure.BluetoothOff to R.string.fountain_sync_bluetooth_off,
@@ -224,14 +227,34 @@ private val LINK_FAILURE_TEXTS: Map<FountainLinkFailure, Int> = mapOf(
     FountainLinkFailure.ConnectionLost to R.string.fountain_sync_connection_lost,
 )
 
-/** Under a refusal of the secret: the server's own words when it gave some, else what to do in its panel. */
+/**
+ * The line's second row: how many drinks have come while reading; otherwise what a tap does
+ * after a failure (with the server's own words about a pairing key, when it gave some), then
+ * when a sync last succeeded on this phone.
+ */
 @Composable
-private fun detailText(step: DrinkSyncStep?): String? {
-    val reason = (step as? DrinkSyncStep.Failed)?.reason
-    return when (reason) {
-        is DrinkSyncFailure.SecretUnknown -> reason.message ?: stringResource(R.string.fountain_sync_secret_hint)
-        is DrinkSyncFailure.SecretInvalid -> reason.message ?: stringResource(R.string.fountain_sync_secret_hint)
-        else -> null
+private fun detailText(state: DrinkSyncState, today: LocalDate, zone: ZoneId): String {
+    val step = state.step
+    if (step is DrinkSyncStep.Reading) {
+        return pluralStringResource(R.plurals.fountain_sync_read, step.drinks, step.read, step.drinks)
+    }
+    return listOfNotNull(failureHint(step), lastSyncText(state.lastSync, today, zone)).joinToString(" · ")
+}
+
+@Composable
+private fun failureHint(step: DrinkSyncStep?): String? {
+    val reason = (step as? DrinkSyncStep.Failed)?.reason ?: return null
+    return when {
+        reason is DrinkSyncFailure.SecretUnknown -> reason.message ?: stringResource(R.string.fountain_sync_secret_hint)
+
+        reason is DrinkSyncFailure.SecretInvalid -> reason.message ?: stringResource(R.string.fountain_sync_secret_hint)
+
+        reason == DrinkSyncFailure.Link(FountainLinkFailure.SecretRefused) ->
+            stringResource(R.string.fountain_sync_secret_hint)
+
+        step.isPermissionRefused() -> stringResource(R.string.fountain_sync_open_settings)
+
+        else -> stringResource(R.string.fountain_sync_retry)
     }
 }
 
