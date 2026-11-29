@@ -29,12 +29,13 @@ class Ctw3SessionTest {
     @Test
     fun `runs the app's whole session and reads a stream of two records`() = runTest {
         val fountain = ScriptedFountain(records = listOf(first, second), mtu = 247)
-        var announced = -1
+        val progress = mutableListOf<Pair<Int, Int>>()
 
-        val records = session(fountain).run { announced = it }
+        val records = session(fountain).run { read, announced -> progress += read to announced }
 
         assertEquals(listOf(first, second), records)
-        assertEquals(2, announced)
+        // Announced first with none read, then the batch that came whole.
+        assertEquals(listOf(0 to 2, 2 to 2), progress)
         val requests = fountain.written.filter { it.type == PetkitFrame.REQUEST }
         assertEquals(listOf(213, 86, 84, 200, 201, 66, 210, 211, 215, 216, 212, 80), requests.map { it.cmd })
         // One request in flight, numbered from 0 as the app's counter.
@@ -60,7 +61,7 @@ class Ctw3SessionTest {
     fun `answers 67 with the bitmap, 69 with an empty type-2 69, and acks the pushed 230`() = runTest {
         val fountain = ScriptedFountain(records = listOf(first, second))
 
-        session(fountain).run {}
+        session(fountain).run { _, _ -> }
 
         val answers = fountain.written.filter { it.type == PetkitFrame.RESPONSE }
         val check = answers.single { it.cmd == 67 }
@@ -82,7 +83,7 @@ class Ctw3SessionTest {
     fun `a packet missing from a batch is asked for again by the bitmap`() = runTest {
         val fountain = ScriptedFountain(records = listOf(first, second), dropOnce = setOf(1))
 
-        val records = session(fountain).run {}
+        val records = session(fountain).run { _, _ -> }
 
         assertEquals(listOf(first, second), records)
         val checks = fountain.written.filter { it.cmd == 67 }
@@ -94,7 +95,7 @@ class Ctw3SessionTest {
     fun `a refused security check stops the session there`() = runTest {
         val fountain = ScriptedFountain(replies = mapOf(86 to byteArrayOf(0)))
 
-        val failure = assertThrows<BleLinkException> { session(fountain).run {} }
+        val failure = assertThrows<BleLinkException> { session(fountain).run { _, _ -> } }
 
         assertEquals(FountainLinkFailure.SecretRefused, failure.failure)
         assertEquals(listOf(213, 86), fountain.written.filter { it.type == PetkitFrame.REQUEST }.map { it.cmd })
@@ -106,7 +107,7 @@ class Ctw3SessionTest {
         assertEquals(
             FountainLinkFailure.ClockRefused,
             assertThrows<BleLinkException> {
-                session(clockRefused).run {}
+                session(clockRefused).run { _, _ -> }
             }.failure,
         )
 
@@ -114,7 +115,7 @@ class Ctw3SessionTest {
         assertEquals(
             FountainLinkFailure.StreamRefused,
             assertThrows<BleLinkException> {
-                session(streamRefused).run {}
+                session(streamRefused).run { _, _ -> }
             }.failure,
         )
     }
@@ -123,7 +124,7 @@ class Ctw3SessionTest {
     fun `a request unanswered is sent again with its sequence, then times out`() = runTest {
         val fountain = ScriptedFountain(silent = setOf(201))
 
-        val failure = assertThrows<BleLinkException> { session(fountain).run {} }
+        val failure = assertThrows<BleLinkException> { session(fountain).run { _, _ -> } }
 
         assertEquals(FountainLinkFailure.Timeout, failure.failure)
         val sent = fountain.written.filter { it.cmd == 201 }
@@ -137,7 +138,7 @@ class Ctw3SessionTest {
         val fountain = ScriptedFountain(records = emptyList())
         var announced = -1
 
-        assertEquals(emptyList<DrinkRecord>(), session(fountain).run { announced = it })
+        assertEquals(emptyList<DrinkRecord>(), session(fountain).run { _, total -> announced = total })
 
         assertEquals(-1, announced)
         assertTrue(fountain.written.none { it.cmd == 80 })
@@ -146,10 +147,10 @@ class Ctw3SessionTest {
     @Test
     fun `notifications cut across frames, or two frames in one, are reassembled`() = runTest {
         val cut = ScriptedFountain(records = listOf(first, second), recordsPerPacket = 2, chunk = 5)
-        assertEquals(listOf(first, second), session(cut).run {})
+        assertEquals(listOf(first, second), session(cut).run { _, _ -> })
 
         val glued = ScriptedFountain(records = listOf(first, second), glue = true, chunk = 7)
-        assertEquals(listOf(first, second), session(glued).run {})
+        assertEquals(listOf(first, second), session(glued).run { _, _ -> })
         assertTrue(glued.written.any { it.cmd == 230 && it.type == PetkitFrame.RESPONSE })
     }
 
@@ -158,7 +159,7 @@ class Ctw3SessionTest {
         val fountain = ScriptedFountain(silent = setOf(200))
         fountain.notifications.close(BleLinkException(FountainLinkFailure.ConnectionLost, "gone"))
 
-        val failure = assertThrows<BleLinkException> { session(fountain).run {} }
+        val failure = assertThrows<BleLinkException> { session(fountain).run { _, _ -> } }
 
         assertEquals(FountainLinkFailure.ConnectionLost, failure.failure)
     }

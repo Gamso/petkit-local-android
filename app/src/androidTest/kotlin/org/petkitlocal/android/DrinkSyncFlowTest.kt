@@ -38,12 +38,12 @@ import org.petkitlocal.feature.device.litter.PageTestTags
 import org.petkitlocal.feature.home.HomeTestTags
 
 /**
- * A CTW3's drink history synced over the phone's Bluetooth (issue #104), end to end against the
- * mock: the EverSweet Max 2's Sync drinks, always there, says why it cannot sync on an emulator
- * (no Bluetooth, Bluetooth off, or no fountain in range: whichever this emulator has); with a
- * scripted fountain in place of the radio, the card walks through its steps, the drinks reach the
- * server and the page's activity, a second sync finds nothing new, and a fountain whose secret the
- * server lacks says so with the server's words.
+ * A CTW3's drink history synced over the phone's Bluetooth (issues #104, #122), end to end against
+ * the mock. The permissions are granted, so the EverSweet Max 2's page syncs as it opens: on an
+ * emulator its sync line says why it cannot (no Bluetooth, Bluetooth off, or no fountain in range:
+ * whichever this emulator has) and still takes a tap; with a scripted fountain in place of the
+ * radio, the drinks reach the server and the page's activity, a tap syncs again and finds nothing
+ * new, and a fountain whose secret the server lacks says so with the server's words.
  */
 @MockOnly("the mock's CTW3, its pairing secret and its control API")
 @OptIn(ExperimentalTestApi::class) // waitUntil...Exists
@@ -80,24 +80,17 @@ class DrinkSyncFlowTest {
     }
 
     @Test
-    fun theButtonSaysWhyTheEmulatorCannotSync() {
+    fun theLineSaysWhyTheEmulatorCannotSync() {
         bluetooth.replacement = null
         signIn()
-        openSyncCard()
-        status().assertDoesNotExist()
-        button().performClick()
+        openFountain()
 
-        // Whatever this emulator's Bluetooth is: none, off, or on with no fountain in range (a scan
-        // gives up after PetKit's 30 s).
-        val reasons = listOf(
-            "This phone has no Bluetooth Low Energy, so it cannot sync the fountain.",
-            "Bluetooth is off. Turn it on, then sync again.",
-            "The fountain was not found. PetKit's app may be holding it: close that app, bring the phone close to the fountain and try again.",
-        )
-        compose.waitUntil(SCAN_TIMEOUT_MS) { statusTexts().any { it in reasons } }
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_LAST).assertExists()
-        // Still pressable: what keeps it from syncing is said, never a grey button.
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_BUTTON) and isEnabled())
+        // Started by itself. Whatever this emulator's Bluetooth is: none, off, or on with no
+        // fountain in range (a scan gives up after PetKit's 30 s).
+        val reasons = listOf("No Bluetooth LE on this phone", "Bluetooth is off", "Fountain not found")
+        compose.waitUntil(SCAN_TIMEOUT_MS) { lineTexts().any { it in reasons } }
+        // Still tappable: what keeps it from syncing is said, never a grey control.
+        waitFor(line() and hasText("Tap to retry", substring = true) and isEnabled())
     }
 
     @Test
@@ -106,22 +99,20 @@ class DrinkSyncFlowTest {
         val fountain = ScriptedFountainTransport(SECRET, listOf(DrinkRecord(now - 600, 21), DrinkRecord(now - 300, 34)))
         bluetooth.replacement = fountain
         signIn()
-        openSyncCard()
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_LAST) and hasText("Never synced from this phone"))
+        openFountain()
 
-        button().performClick()
-
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_STATUS) and hasText("Done: 2 new drinks"))
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_LAST) and hasText("Last synced today at", substring = true))
+        // Synced as the page opened, without a tap.
+        waitFor(line() and hasText("Done: 2 new drinks"))
+        waitFor(line() and hasText("Last synced today at", substring = true))
         assertEquals(listOf(MAC), fountain.connectedTo)
         // The drinks are on the server, and on the page: today's activity lists both.
         compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(ActivityTestTags.CARD))
         compose.waitUntil(TIMEOUT_MS) { activityRows() == 2 }
 
-        // Synced again: the fountain still holds them, the server already has them.
-        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.DRINK_SYNC))
-        button().performClick()
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_STATUS) and hasText("Done: no new drinks"))
+        // Synced again by a tap: the fountain still holds them, the server already has them.
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(line())
+        compose.onNode(line()).performClick()
+        waitFor(line() and hasText("Done: no new drinks"))
     }
 
     @Test
@@ -130,23 +121,17 @@ class DrinkSyncFlowTest {
         val fountain = ScriptedFountainTransport(SECRET, emptyList())
         bluetooth.replacement = fountain
         signIn()
-        openSyncCard()
+        openFountain()
 
-        button().performClick()
-
-        waitFor(
-            hasTestTag(FountainTestTags.DRINK_SYNC_STATUS) and
-                hasText("petkit-local has no pairing key for this fountain."),
-        )
-        waitFor(hasTestTag(FountainTestTags.DRINK_SYNC_STATUS) and hasText("Import from PetKit", substring = true))
+        waitFor(line() and hasText("No pairing key on the server"))
+        waitFor(line() and hasText("Import from PetKit", substring = true))
         assertEquals(emptyList<String>(), fountain.connectedTo)
     }
 
-    private fun button() = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON)
+    /** The header's sync line, its status and detail merged into it. */
+    private fun line() = hasTestTag(FountainTestTags.DRINK_SYNC)
 
-    private fun status() = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_STATUS)
-
-    private fun statusTexts(): List<String> = compose.onAllNodes(hasTestTag(FountainTestTags.DRINK_SYNC_STATUS))
+    private fun lineTexts(): List<String> = compose.onAllNodes(line())
         .fetchSemanticsNodes()
         .flatMap { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } }
 
@@ -157,14 +142,14 @@ class DrinkSyncFlowTest {
         useUnmergedTree = true,
     ).fetchSemanticsNodes().size
 
-    /** From Home to the EverSweet Max 2's page, its drink history card in view. */
-    private fun openSyncCard() {
+    /** From Home to the EverSweet Max 2's page, its sync line at the top. */
+    private fun openFountain() {
         waitFor(hasTestTag(HomeTestTags.device(FIRST_CARD)))
         val card = hasTestTag(HomeTestTags.device(CTW3))
         compose.onNodeWithTag(HomeTestTags.LIST).performScrollToNode(card)
         compose.onNode(card).performClick()
         waitFor(hasTestTag(DeviceTestTags.STATUS))
-        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.DRINK_SYNC))
+        waitFor(line())
     }
 
     private fun signIn() {
@@ -194,7 +179,7 @@ class DrinkSyncFlowTest {
         const val MS_PER_S = 1000L
         const val TIMEOUT_MS = 30_000L
 
-        /** PetKit's 30 s scan, then the card's answer. */
+        /** PetKit's 30 s scan, then the line's answer. */
         const val SCAN_TIMEOUT_MS = 60_000L
     }
 }

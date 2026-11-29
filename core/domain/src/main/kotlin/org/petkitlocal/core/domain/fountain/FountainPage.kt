@@ -2,6 +2,7 @@ package org.petkitlocal.core.domain.fountain
 
 import org.petkitlocal.core.domain.activity.ActivityEntry
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.devicepage.DrinkRecording
 import org.petkitlocal.core.domain.devicepage.Hotspot
 import org.petkitlocal.core.domain.home.DeviceStatus
 import org.petkitlocal.core.domain.model.Device
@@ -22,8 +23,11 @@ data class FountainPage(
     val hotspots: List<Hotspot>,
     /** The buttons of the action sheet: the device's, but those on a part this model lacks. */
     val actions: List<DeviceAction>,
-    /** Whether this model records drinks (the W7H); a Bluetooth fountain reports none. */
-    val recordsDrinks: Boolean,
+    /**
+     * How this model's drinks reach the server: reported (the W7H), read by the phone over
+     * Bluetooth (a CTW3), or not at all (the other Bluetooth fountains).
+     */
+    val drinkRecording: DrinkRecording,
     val today: DrinkStats,
     val yesterday: DrinkStats,
     /**
@@ -42,6 +46,9 @@ data class FountainPage(
     /** Today's cards of this fountain, newest first, each with its follow-ups. */
     val activity: List<ActivityEntry> = emptyList(),
 ) {
+    /** Whether this model records drinks at all, so that its drink sections are shown. */
+    val recordsDrinks: Boolean get() = drinkRecording != DrinkRecording.None
+
     /** The pets the chart can be filtered on: those with a drink today, in the household's order. */
     val chartPets: List<Pet> get() = drinks.mapNotNull { it.petId }.toSet().let { ids -> pets.filter { it.id in ids } }
 

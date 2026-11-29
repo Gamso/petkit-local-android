@@ -42,6 +42,9 @@ import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.drinksync.DrinkSyncFailure
 import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
+import org.petkitlocal.core.domain.model.TimelineCategory
+import org.petkitlocal.core.testing.Household.at
+import org.petkitlocal.core.testing.Household.item
 import org.petkitlocal.core.ui.LiveCardTestTags
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.DeviceNavigation
@@ -194,6 +197,31 @@ class FountainScreenTest {
         compose.onNodeWithTag(ActivityTestTags.CARD).assertDoesNotExist()
 
         assertEquals(listOf("device:2004"), calls)
+    }
+
+    @Test
+    fun `a CTW3 with no drink synced points at the sync rather than saying it keeps none`() {
+        show(FountainFixtures.paused)
+
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.TODAY))
+        compose.onNodeWithContentDescription("Drinks, 0", substring = true).assertExists()
+        compose.onNodeWithText("This fountain does not report drinks", substring = true).assertDoesNotExist()
+        scrollTo("Drinks over the day")
+        compose.onNodeWithText("No drink read from the fountain today", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a CTW3 counts and charts the drinks the phone synced`() {
+        val synced = FountainFixtures.page(
+            FountainFixtures.ctw3,
+            today = listOf(item(50, 3003, at(9, 10), TimelineCategory.Drinking, duration = 13)),
+            yesterday = emptyList(),
+        )
+        show(FountainFixtures.paused.copy(page = synced))
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.TODAY))
+        compose.onNodeWithContentDescription("Drinks, 1", substring = true).assertExists()
+        scrollTo("Drinks over the day")
+        compose.onNodeWithText("No drink read from the fountain today", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -509,49 +537,53 @@ class FountainScreenTest {
     }
 
     @Test
-    fun `a CTW3 offers Sync drinks, says it was never synced, and the press reaches the page`() {
+    fun `a CTW3's sync line at the top says it was never synced, and a tap reaches the page`() {
         show(FountainFixtures.paused)
-        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.DRINK_SYNC))
 
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_LAST).assertTextEquals("Never synced from this phone")
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_STATUS).assertDoesNotExist()
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON).assertIsEnabled().performClick()
+        status().assertTextEquals("Sync drinks")
+        last().assertTextEquals("Never synced from this phone")
+        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC).assertIsEnabled().performClick()
         assertEquals(listOf("sync"), calls)
+        // The separate drink history card is gone: the line does its job.
+        compose.onNodeWithText("Drink history").assertDoesNotExist()
     }
 
     @Test
-    fun `a W5 has no drink sync`() {
+    fun `a W5 has no drink sync, nor a badge its relay's line already says`() {
         show(FountainFixtures.bluetooth)
         compose.onNodeWithTag(FountainTestTags.DRINK_SYNC).assertDoesNotExist()
+        compose.onNodeWithTag(FountainTestTags.LINK).assertDoesNotExist()
     }
 
     @Test
-    fun `each step of a sync is said on the card, and the button waits while it runs`() {
+    fun `each step of a sync is said on the line, with the percentage read, and it takes no tap while it runs`() {
         var state by mutableStateOf(
             FountainFixtures.paused.copy(drinkSync = DrinkSyncState(step = DrinkSyncStep.Searching)),
         )
         compose.setContent { PkTheme { FountainScreen(state, navigation, callbacks) } }
-        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.DRINK_SYNC))
-        val status = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_STATUS)
+        val line = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC)
+        val link = compose.onNodeWithTag(FountainTestTags.LINK)
 
-        status.assertTextContains("Searching for the fountain…")
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON).assertIsNotEnabled()
+        status().assertTextContains("Searching for the fountain…")
+        line.assertIsNotEnabled()
+        link.assert(hasContentDescription("Reached through the device relaying it"))
         state = state.copy(drinkSync = DrinkSyncState(step = DrinkSyncStep.Connected))
-        status.assertTextContains("Connected over Bluetooth")
-        state = state.copy(drinkSync = DrinkSyncState(step = DrinkSyncStep.Reading(14)))
-        status.assertTextContains("Reading 14 drinks…")
+        status().assertTextContains("Connected over Bluetooth")
+        link.assert(hasContentDescription("Reached over the phone's Bluetooth"))
+        state = state.copy(drinkSync = DrinkSyncState(step = DrinkSyncStep.Reading(14, read = 7)))
+        status().assertTextEquals("Syncing… 50 %")
+        last().assertTextEquals("7 of 14 drinks read")
         state = state.copy(
             drinkSync = DrinkSyncState(step = DrinkSyncStep.Done(12), lastSync = FountainFixtures.now.minusSeconds(60)),
         )
-        status.assertTextContains("Done: 12 new drinks")
-        compose.onNodeWithTag(
-            FountainTestTags.DRINK_SYNC_LAST,
-        ).assertTextContains("Last synced today at", substring = true)
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON).assertIsEnabled()
+        status().assertTextContains("Done: 12 new drinks")
+        last().assertTextContains("Last synced today at", substring = true)
+        line.assertIsEnabled()
+        link.assert(hasContentDescription("Reached through the device relaying it"))
     }
 
     @Test
-    fun `a failed sync says why, with the server's words or a way to settings`() {
+    fun `a failed sync says why in a few words, with the server's words, a retry or a way to settings`() {
         var state by mutableStateOf(
             FountainFixtures.paused.copy(
                 drinkSync = DrinkSyncState(
@@ -560,19 +592,19 @@ class FountainScreenTest {
             ),
         )
         compose.setContent { PkTheme { FountainScreen(state, navigation, callbacks) } }
-        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.DRINK_SYNC))
-        val status = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_STATUS)
 
-        status.assertTextContains("petkit-local has no pairing key for this fountain.")
-        status.assertTextContains("Press Import from PetKit.")
+        status().assertTextEquals("No pairing key on the server")
+        last().assertTextContains("Press Import from PetKit.", substring = true)
 
         state = state.copy(
             drinkSync = DrinkSyncState(
                 step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.BluetoothOff)),
             ),
         )
-        status.assertTextContains("Bluetooth is off. Turn it on, then sync again.")
-        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON).assertIsEnabled()
+        status().assertTextEquals("Bluetooth is off")
+        last().assertTextEquals("Tap to retry · Never synced from this phone")
+        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC).assertIsEnabled().performClick()
+        assertEquals(listOf("sync"), calls)
 
         // A fountain PetKit's app holds stops advertising: the card names that likely cause.
         state = state.copy(
@@ -580,14 +612,20 @@ class FountainScreenTest {
                 step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.NotFound)),
             ),
         )
-        status.assertTextContains("PetKit's app may be holding it: close that app", substring = true)
+        status().assertTextEquals("Fountain not found")
+        last().assertTextEquals("Close PetKit's app. Tap to retry · Never synced from this phone")
 
         state = state.copy(
             drinkSync = DrinkSyncState(
                 step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.PermissionMissing)),
             ),
         )
-        compose.onNodeWithText("Open settings").performClick()
-        assertEquals(listOf("app-settings"), calls)
+        last().assertTextContains("Tap to open settings", substring = true)
+        compose.onNodeWithTag(FountainTestTags.DRINK_SYNC).performClick()
+        assertEquals(listOf("sync", "app-settings"), calls)
     }
+
+    private fun status() = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_STATUS, useUnmergedTree = true)
+
+    private fun last() = compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_LAST, useUnmergedTree = true)
 }

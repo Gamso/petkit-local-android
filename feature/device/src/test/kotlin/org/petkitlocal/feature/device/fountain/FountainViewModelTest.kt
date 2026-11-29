@@ -34,6 +34,7 @@ import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.core.domain.drinksync.ObserveLastDrinkSyncUseCase
 import org.petkitlocal.core.domain.drinksync.SyncDrinksUseCase
+import org.petkitlocal.core.domain.fountain.FountainLink
 import org.petkitlocal.core.domain.fountain.ObserveFountainUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
 import org.petkitlocal.core.domain.model.EntityValue
@@ -481,19 +482,53 @@ class FountainViewModelTest {
     }
 
     @Test
-    fun `only a CTW3 offers the drink sync`() = runTest(main.dispatcher) {
-        devices.devices.value =
-            listOf(FountainFixtures.w7h, FountainFixtures.w5, FountainFixtures.ctw3, FountainFixtures.onlineRelay)
-        val w5 = viewModel(3002L)
-        val ctw3 = viewModel(3003L)
-        collect(w5)
-        collect(ctw3)
-        advanceUntilIdle()
+    fun `only a CTW3 offers the drink sync, and without the permission opening it neither syncs nor asks`() =
+        runTest(main.dispatcher) {
+            devices.devices.value =
+                listOf(FountainFixtures.w7h, FountainFixtures.w5, FountainFixtures.ctw3, FountainFixtures.onlineRelay)
+            bluetoothGranted = false
+            val w7h = viewModel(3001L)
+            val w5 = viewModel(3002L)
+            val ctw3 = viewModel(3003L)
+            listOf(w7h, w5, ctw3).forEach { collect(it) }
+            val asked = mutableListOf<Unit>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                ctw3.requestBluetoothPermission.collect { asked += it }
+            }
+            advanceUntilIdle()
 
-        assertFalse(w5.uiState.value.syncsDrinks)
-        assertTrue(ctw3.uiState.value.syncsDrinks)
-        assertNull(ctw3.uiState.value.drinkSync.lastSync)
-    }
+            assertFalse(w5.uiState.value.syncsDrinks)
+            assertTrue(ctw3.uiState.value.syncsDrinks)
+            assertEquals(DrinkSyncState(), ctw3.uiState.value.drinkSync)
+            assertTrue(asked.isEmpty())
+            assertTrue(bluetooth.macs.isEmpty())
+            // The badge: a Bluetooth fountain through its relay, a W7H through the server.
+            assertEquals(FountainLink.Relay, ctw3.uiState.value.link)
+            assertEquals(FountainLink.Server, w7h.uiState.value.link)
+        }
+
+    @Test
+    fun `with the permission, opening a CTW3 syncs its drinks by itself, once, the badge on Bluetooth meanwhile`() =
+        runTest(main.dispatcher) {
+            devices.devices.value = listOf(FountainFixtures.ctw3, FountainFixtures.onlineRelay)
+            val gate = CompletableDeferred<Unit>().also { bluetooth.gate = it }
+            val viewModel = viewModel(3003L)
+            collect(viewModel)
+            advanceUntilIdle()
+
+            assertEquals(DrinkSyncStep.Connected, viewModel.uiState.value.drinkSync.step)
+            assertEquals(FountainLink.PhoneBluetooth, viewModel.uiState.value.link)
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(DrinkSyncStep.Done(0), viewModel.uiState.value.drinkSync.step)
+            assertEquals(FountainLink.Relay, viewModel.uiState.value.link)
+            assertEquals(listOf(FakeDrinkSyncRepository.MAC), bluetooth.macs)
+
+            // A refresh or a new day does not start another.
+            viewModel.onRefresh()
+            advanceUntilIdle()
+            assertEquals(1, bluetooth.macs.size)
+        }
 
     @Test
     fun `Sync drinks shows each step, uploads what is new, re-reads History and keeps the time`() =
@@ -507,11 +542,9 @@ class FountainViewModelTest {
             advanceUntilIdle()
             timeline.refreshedDays.clear()
 
-            viewModel.onSyncDrinks()
-            runCurrent()
+            // Started as the page opened; a tap while it runs starts nothing.
             assertEquals(DrinkSyncStep.Connected, viewModel.uiState.value.drinkSync.step)
             assertTrue(viewModel.uiState.value.drinkSync.running)
-            // A second press while it runs starts nothing.
             viewModel.onSyncDrinks()
 
             gate.complete(Unit)
@@ -562,16 +595,15 @@ class FountainViewModelTest {
     }
 
     @Test
-    fun `Bluetooth off, a missing secret and a refusal by the fountain are each the card's reason`() =
+    fun `Bluetooth off, a missing secret and a refusal by the fountain are each the line's reason`() =
         runTest(main.dispatcher) {
             devices.devices.value = listOf(FountainFixtures.ctw3, FountainFixtures.onlineRelay)
+            // Off as the page opens: the sync it starts by itself says so.
+            bluetooth.availability = BluetoothAvailability.Off
             val viewModel = viewModel(3003L)
             collect(viewModel)
             advanceUntilIdle()
 
-            bluetooth.availability = BluetoothAvailability.Off
-            viewModel.onSyncDrinks()
-            advanceUntilIdle()
             assertEquals(
                 DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.BluetoothOff)),
                 viewModel.uiState.value.drinkSync.step,

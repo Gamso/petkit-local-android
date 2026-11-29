@@ -40,6 +40,15 @@ class SyncDrinksUseCaseTest {
     private val sync = SyncDrinksUseCase(repository, bluetooth, timeline, clock)
 
     @Test
+    fun `the reading's percentage counts the records come whole, kept within 0 and 100`() {
+        assertEquals(0, DrinkSyncStep.Reading(14).percent)
+        assertEquals(21, DrinkSyncStep.Reading(14, read = 3).percent)
+        assertEquals(100, DrinkSyncStep.Reading(14, read = 14).percent)
+        assertEquals(100, DrinkSyncStep.Reading(14, read = 20).percent)
+        assertEquals(0, DrinkSyncStep.Reading(0).percent)
+    }
+
+    @Test
     fun `reads the fountain, uploads what the server lacks, re-reads those days and records the success`() = runTest {
         repository.info = info(cursor = older.workTime + EPOCH)
         bluetooth.records = listOf(older, newer, newer)
@@ -52,6 +61,7 @@ class SyncDrinksUseCaseTest {
                 DrinkSyncStep.Searching,
                 DrinkSyncStep.Connected,
                 DrinkSyncStep.Reading(3),
+                DrinkSyncStep.Reading(3, read = 3),
                 DrinkSyncStep.Uploading(1),
                 DrinkSyncStep.Done(1),
             ),
@@ -232,6 +242,7 @@ class SyncDrinksUseCaseTest {
             onProgress(FountainLinkProgress.Connected)
             failure?.let { return FountainReadResult.Failure(it) }
             onProgress(FountainLinkProgress.Reading(records.size))
+            onProgress(FountainLinkProgress.Reading(records.size, records.size))
             return FountainReadResult.Success(records)
         }
     }

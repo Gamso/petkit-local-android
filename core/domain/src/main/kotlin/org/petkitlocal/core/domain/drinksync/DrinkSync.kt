@@ -127,8 +127,8 @@ sealed interface FountainLinkProgress {
 
     data object Connected : FountainLinkProgress
 
-    /** The fountain announced [drinks] records and is sending them. */
-    data class Reading(val drinks: Int) : FountainLinkProgress
+    /** The fountain announced [drinks] records and is sending them; [read] have come whole so far. */
+    data class Reading(val drinks: Int, val read: Int = 0) : FountainLinkProgress
 }
 
 /** Why a session with the fountain did not give its history. */

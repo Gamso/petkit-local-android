@@ -7,9 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.dp
@@ -19,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.fountain.FountainLink
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.ScreenshotVariant
 import org.petkitlocal.core.ui.PreviewImages
@@ -37,8 +42,8 @@ import org.robolectric.annotation.GraphicsMode
  * trouble with its relay offline and the server's refusal (neither has More: their one button is
  * on the filter's pill), the CTW3 unplugged, its battery mode filled and a mode refused with the
  * server's `on_battery`, all four also at 130 % font scale; the W7H whose drinks came without
- * durations, the W5's filter explanation, the CTW3's battery mode window, and its drink sync card in
- * every state (issue #104). The golden images are
+ * durations, the W5's filter explanation, the CTW3's battery mode window, and its drink sync line
+ * with the link badge in every state (issues #104, #122). The golden images are
  * in src/test/screenshots.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -90,14 +95,14 @@ class FountainScreenshotTest(private val variant: ScreenshotVariant) {
         }
     }
 
-    /** The drink sync card from idle to done, then every reason it fails: each state of #104 in two images. */
+    /** The drink sync line from idle to done, then every reason it fails: each state of #104 and #122. */
     @Test
     fun drinkSyncProgress() = captureSync("fountain_drink_sync_progress", FountainFixtures.syncProgress)
 
     @Test
     fun drinkSyncFailures() = captureSync("fountain_drink_sync_failures", FountainFixtures.syncFailures)
 
-    /** Five cards to an image, `<name>_1`, `<name>_2`..., so each fits the phone's height. */
+    /** Five lines to an image, `<name>_1`, `<name>_2`..., as the goldens have always been cut. */
     private fun captureSync(name: String, states: List<DrinkSyncState>) {
         if (variant.fontScale != 1f) return
         states.chunked(SYNC_CARDS_PER_IMAGE).forEachIndexed { index, chunk ->
@@ -116,8 +121,20 @@ class FountainScreenshotTest(private val variant: ScreenshotVariant) {
             Modifier.background(PkTheme.colors.background).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            chunk.forEach {
-                DrinkSyncCard(it, Household.today, Household.zone, onSync = {}, onOpenSettings = {})
+            chunk.forEach { state ->
+                // As in the header: the line, then the badge it turns to Bluetooth while linked.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DrinkSyncLine(
+                        state,
+                        Household.today,
+                        Household.zone,
+                        onSync = {},
+                        onOpenSettings = {},
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    FountainLinkBadge(FountainLink.of(FountainFixtures.ctw3, state.step))
+                }
             }
         }
     }

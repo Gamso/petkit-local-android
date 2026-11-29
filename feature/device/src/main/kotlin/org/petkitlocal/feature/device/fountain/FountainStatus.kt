@@ -82,7 +82,7 @@ private fun modeLabel(mode: FountainMode): Int = when (mode.kind) {
     FountainModeKind.ChildLock -> R.string.fountain_mode_lock
 }
 
-/** The battery: a symbol filled to its level and the percentage, "low" in words when it is. */
+/** The battery: a symbol filled to its level and "Battery 76 %", "low" in words when it is. */
 @Composable
 private fun BatteryPill(percent: Int, low: Boolean) {
     val colors = PkTheme.colors
@@ -105,7 +105,7 @@ private fun BatteryPill(percent: Int, low: Boolean) {
         Icon(batteryIcon(percent, low), contentDescription = null, tint = content, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(PkTheme.spacing.xxs))
         Text(
-            if (low) spoken else stringResource(R.string.page_reading_percent, percent),
+            spoken,
             style = PkTheme.typography.labelLarge,
             color = content,
         )
