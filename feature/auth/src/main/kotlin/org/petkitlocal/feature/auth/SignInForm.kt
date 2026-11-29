@@ -38,7 +38,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.drop
 import org.petkitlocal.core.designsystem.component.PkCard
 import org.petkitlocal.core.designsystem.icon.PkIcons
 import org.petkitlocal.core.designsystem.theme.PkTheme
@@ -189,7 +188,8 @@ internal fun PkTextField(
 /**
  * A password field: [PkTextField]'s look, with the text masked unless [visible]. A secure field keeps
  * its text in a [TextFieldState], so the screen's string is copied in when it changes from outside
- * (the view model clears a rejected password) and every edit is reported through [onValueChange].
+ * (the view model clears a rejected password) and every edit is reported through [onValueChange];
+ * that copy is not an edit and is never reported back.
  * The IME action runs [onImeAction] when given, else its default (Next moves the focus on).
  */
 @Suppress("LongParameterList") // A text field's own parameters, passed through.
@@ -207,12 +207,16 @@ internal fun PkPasswordField(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val state = rememberTextFieldState(value)
+    val screenValue by rememberUpdatedState(value)
     val reportChange by rememberUpdatedState(onValueChange)
     LaunchedEffect(value) {
         if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
     }
     LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.drop(1).collect { reportChange(it) }
+        // Only what the user typed is an edit. The text copied in from the screen already is the
+        // screen's value, and echoing it would undo what came with it: the view model clears a
+        // rejected password together with setting its error, and an edit clears the error.
+        snapshotFlow { state.text.toString() }.collect { if (it != screenValue) reportChange(it) }
     }
     OutlinedSecureTextField(
         state = state,

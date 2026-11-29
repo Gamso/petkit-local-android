@@ -4,6 +4,9 @@
 package org.petkitlocal.feature.auth.password
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -77,6 +80,29 @@ class ChangePasswordScreenTest {
         compose.onNodeWithText("Wrong password.").assertExists()
         compose.onNodeWithTag(ChangePasswordTestTags.SUBMIT).assertIsNotEnabled()
         compose.onNodeWithText("Try again in 3 seconds").assertExists()
+    }
+
+    @Test
+    fun `a wrong current password cleared by the view model keeps its error, and the clearing is not an edit`() {
+        // As the view model does: editing the current password clears its failure, and a wrong one
+        // is dropped with the failure set in the same update.
+        var state by mutableStateOf(ChangePasswordUiState(new = "a-new-password", repeated = "a-new-password"))
+        val stateful = ChangePasswordActions(
+            onCurrentChange = {
+                calls += "current:$it"
+                state = state.copy(current = it, failure = null)
+            },
+        )
+        compose.setContent { PkTheme { ChangePasswordScreen(state, stateful) } }
+        compose.onNodeWithTag(ChangePasswordTestTags.CURRENT).performTextInput("not-the-password")
+        compose.waitForIdle() // the field reports its text once the frame is done
+        assertEquals("not-the-password", state.current)
+
+        state = state.copy(current = "", failure = ChangePasswordFailure.WrongCurrent(1.seconds), lockedSeconds = 1)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Wrong password.").assertExists()
+        assertEquals(listOf("current:not-the-password"), calls)
     }
 
     @Test
