@@ -33,7 +33,8 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 
 /**
  * [BleTransport] on Android's own Bluetooth API (no library): a scan filtered on the fountain's
- * address, then GATT over LE as PetKit's app opens it (`PetkitBleClientImpl.connect`:
+ * address (skipped when the fountain is already connected to the phone, see [isConnected]), then
+ * GATT over LE as PetKit's app opens it (`PetkitBleClientImpl.connect`:
  * `connectGatt(context, false, callback, TRANSPORT_LE)`; `onServicesDiscovered`: notifications on
  * the notify characteristic through its 0x2902 descriptor; `GattCallback.onDescriptorWrite`:
  * `requestMtu(255)`), each step waiting for the one before it (see [AndroidBleLink]).
@@ -69,17 +70,32 @@ class AndroidBleTransport @Inject constructor(@ApplicationContext private val co
         if (!BluetoothAdapter.checkBluetoothAddress(address)) {
             throw BleLinkException(FountainLinkFailure.NotFound, "not a Bluetooth address")
         }
-        Log.d(TAG, "scan started")
-        val device = withTimeoutOrNull(SCAN_TIMEOUT_MS) { scan(adapter, address) }
-        if (device == null) {
-            Log.d(TAG, "scan timed out")
-            throw BleLinkException(FountainLinkFailure.NotFound, "not found within ${SCAN_TIMEOUT_MS / MS_PER_S} s")
+        if (isConnected(address)) {
+            Log.d(TAG, "already connected to the phone: no scan")
+            open(adapter.getRemoteDevice(address))
+        } else {
+            Log.d(TAG, "scan started")
+            val device = withTimeoutOrNull(SCAN_TIMEOUT_MS) { scan(adapter, address) }
+            if (device == null) {
+                Log.d(TAG, "scan timed out")
+                throw BleLinkException(FountainLinkFailure.NotFound, "not found within ${SCAN_TIMEOUT_MS / MS_PER_S} s")
+            }
+            Log.d(TAG, "fountain found")
+            open(device)
         }
-        Log.d(TAG, "fountain found")
-        open(device)
     } catch (e: SecurityException) {
         throw BleLinkException(FountainLinkFailure.PermissionMissing, "a Bluetooth permission is missing", e)
     }
+
+    /**
+     * Whether the fountain already has a GATT link to this phone, typically held by PetKit's own
+     * app in the background. A connected CTW3 stops advertising, so a scan would never see it; but
+     * Android shares the one LE link between client apps, so connecting to it directly works.
+     */
+    private fun isConnected(address: String): Boolean = context.getSystemService(BluetoothManager::class.java)
+        ?.getConnectedDevices(BluetoothProfile.GATT)
+        .orEmpty()
+        .any { it.address.equals(address, ignoreCase = true) }
 
     /** The first advertisement from [address]; the scan stops with it, or when cancelled. */
     private suspend fun scan(adapter: BluetoothAdapter, address: String): BluetoothDevice =

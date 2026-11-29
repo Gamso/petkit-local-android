@@ -117,6 +117,7 @@
     <string name="fountain_sync_location_refused">Autorisation de localisation refusée</string>
     <string name="fountain_sync_open_settings">Touchez pour ouvrir les paramètres</string>
     <string name="fountain_sync_retry">Touchez pour réessayer</string>
+    <string name="fountain_sync_not_found_hint">Fermez l\'app PetKit. Touchez pour réessayer</string>
     <string name="fountain_sync_searching">Recherche de la fontaine…</string>
     <string name="fountain_sync_connected">Connecté en Bluetooth</string>
     <string name="fountain_sync_progress">Synchronisation… %1$d %%</string>

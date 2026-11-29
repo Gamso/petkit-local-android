@@ -113,6 +113,8 @@
     <!-- Under a failure: what a tap on the line does. -->
     <string name="fountain_sync_open_settings">Tap to open settings</string>
     <string name="fountain_sync_retry">Tap to retry</string>
+    <!-- Under "Fountain not found": a CTW3 held by PetKit's own app stops advertising (#119). -->
+    <string name="fountain_sync_not_found_hint">Close PetKit\'s app. Tap to retry</string>
     <!-- The steps of a sync, in order. -->
     <string name="fountain_sync_searching">Searching for the fountain…</string>
     <string name="fountain_sync_connected">Connected over Bluetooth</string>

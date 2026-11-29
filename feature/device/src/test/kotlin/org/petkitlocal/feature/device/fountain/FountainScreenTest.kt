@@ -606,6 +606,15 @@ class FountainScreenTest {
         compose.onNodeWithTag(FountainTestTags.DRINK_SYNC).assertIsEnabled().performClick()
         assertEquals(listOf("sync"), calls)
 
+        // A fountain PetKit's app holds stops advertising: the card names that likely cause.
+        state = state.copy(
+            drinkSync = DrinkSyncState(
+                step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.NotFound)),
+            ),
+        )
+        status().assertTextEquals("Fountain not found")
+        last().assertTextEquals("Close PetKit's app. Tap to retry · Never synced from this phone")
+
         state = state.copy(
             drinkSync = DrinkSyncState(
                 step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.PermissionMissing)),

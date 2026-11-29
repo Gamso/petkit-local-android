@@ -254,6 +254,9 @@ private fun failureHint(step: DrinkSyncStep?): String? {
 
         step.isPermissionRefused() -> stringResource(R.string.fountain_sync_open_settings)
 
+        reason == DrinkSyncFailure.Link(FountainLinkFailure.NotFound) ->
+            stringResource(R.string.fountain_sync_not_found_hint)
+
         else -> stringResource(R.string.fountain_sync_retry)
     }
 }
