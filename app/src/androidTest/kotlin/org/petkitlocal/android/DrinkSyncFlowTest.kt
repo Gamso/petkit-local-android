@@ -92,7 +92,7 @@ class DrinkSyncFlowTest {
         val reasons = listOf(
             "This phone has no Bluetooth Low Energy, so it cannot sync the fountain.",
             "Bluetooth is off. Turn it on, then sync again.",
-            "The fountain was not found. Bring the phone close to it and try again.",
+            "The fountain was not found. PetKit's app may be holding it: close that app, bring the phone close to the fountain and try again.",
         )
         compose.waitUntil(SCAN_TIMEOUT_MS) { statusTexts().any { it in reasons } }
         compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_LAST).assertExists()
