@@ -28,6 +28,14 @@ class PetkitFramesTest {
     }
 
     @Test
+    fun `a command frame's number is read from its header, and nothing else is one`() {
+        assertEquals(213, PetkitFrames.cmdOf(PetkitFrames.encode(213, 1, 1)))
+        assertEquals(86, PetkitFrames.cmdOf(PetkitFrames.encode(86, 1, 2, ByteArray(8))))
+        assertNull(PetkitFrames.cmdOf(hex("fafcfe4403000206000000000a000c")))
+        assertNull(PetkitFrames.cmdOf(hex("fafcfd")))
+    }
+
+    @Test
     fun `the assembler reads both headers, skips noise and a trailer, and waits for a cut frame`() {
         val assembler = PetkitFrames.Assembler()
         // Noise, then a 210 reply cut in two.

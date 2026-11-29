@@ -9,7 +9,6 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
-import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
@@ -17,6 +16,7 @@ import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -36,7 +36,11 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
  * address, then GATT over LE as PetKit's app opens it (`PetkitBleClientImpl.connect`:
  * `connectGatt(context, false, callback, TRANSPORT_LE)`; `onServicesDiscovered`: notifications on
  * the notify characteristic through its 0x2902 descriptor; `GattCallback.onDescriptorWrite`:
- * `requestMtu(255)`).
+ * `requestMtu(255)`), each step waiting for the one before it (see [AndroidBleLink]).
+ *
+ * Each step and its status is logged under the tag `PetkitBle` (scan, connection, services, the
+ * notifications' descriptor, MTU, each write's command number), so a failure in the field says
+ * where it stopped. Never a frame's bytes, a payload or the secret.
  *
  * The screen has checked the permissions (`BluetoothAccess`); one revoked meanwhile surfaces as
  * a [SecurityException], said as [FountainLinkFailure.PermissionMissing].
@@ -65,8 +69,13 @@ class AndroidBleTransport @Inject constructor(@ApplicationContext private val co
         if (!BluetoothAdapter.checkBluetoothAddress(address)) {
             throw BleLinkException(FountainLinkFailure.NotFound, "not a Bluetooth address")
         }
+        Log.d(TAG, "scan started")
         val device = withTimeoutOrNull(SCAN_TIMEOUT_MS) { scan(adapter, address) }
-            ?: throw BleLinkException(FountainLinkFailure.NotFound, "not found within ${SCAN_TIMEOUT_MS / MS_PER_S} s")
+        if (device == null) {
+            Log.d(TAG, "scan timed out")
+            throw BleLinkException(FountainLinkFailure.NotFound, "not found within ${SCAN_TIMEOUT_MS / MS_PER_S} s")
+        }
+        Log.d(TAG, "fountain found")
         open(device)
     } catch (e: SecurityException) {
         throw BleLinkException(FountainLinkFailure.PermissionMissing, "a Bluetooth permission is missing", e)
@@ -87,6 +96,7 @@ class AndroidBleTransport @Inject constructor(@ApplicationContext private val co
                 }
 
                 override fun onScanFailed(errorCode: Int) {
+                    Log.d(TAG, "scan failed ($errorCode)")
                     if (over.compareAndSet(false, true)) {
                         continuation.resumeWithException(
                             BleLinkException(FountainLinkFailure.NotFound, "the scan failed ($errorCode)"),
@@ -113,10 +123,14 @@ class AndroidBleTransport @Inject constructor(@ApplicationContext private val co
     /** Connects, once more after Android's common first-try failure (status 133). */
     private suspend fun open(device: BluetoothDevice): BleLink {
         var last = BleLinkException(FountainLinkFailure.ConnectionLost, "no connection")
-        repeat(CONNECT_ATTEMPTS) {
+        repeat(CONNECT_ATTEMPTS) { n ->
             when (val attempt = attempt(device)) {
                 is Attempt.Open -> return attempt.link
-                is Attempt.Failed -> last = attempt.failure
+
+                is Attempt.Failed -> {
+                    Log.d(TAG, "connection attempt ${n + 1} failed: ${attempt.failure.message}")
+                    last = attempt.failure
+                }
             }
         }
         throw last
@@ -161,7 +175,14 @@ class AndroidBleTransport @Inject constructor(@ApplicationContext private val co
     }
 }
 
-/** One GATT connection to a fountain, its callbacks turned into suspending calls and a channel. */
+/**
+ * One GATT connection to a fountain, its callbacks turned into suspending calls and a channel.
+ *
+ * Android's GATT client runs one operation at a time, so [open] runs them strictly in turn, each
+ * waiting for its callback: service discovery, the notify characteristic's 0x2902 write, the MTU
+ * request. Each [write] then waits for its own callback. An operation refused as busy is retried
+ * briefly ([startWhileBusy]) before the link gives up.
+ */
 @SuppressLint("MissingPermission")
 private class AndroidBleLink(private val context: Context, private val device: BluetoothDevice) : BleLink {
     override val notifications = Channel<ByteArray>(Channel.UNLIMITED)
@@ -170,19 +191,29 @@ private class AndroidBleLink(private val context: Context, private val device: B
     override var mtu: Int = PetkitGatt.DEFAULT_MTU
         private set
 
-    private val ready = CompletableDeferred<Unit>()
+    private val connected = CompletableDeferred<Unit>()
+    private val discovered = CompletableDeferred<Int>()
+    private val descriptorWritten = CompletableDeferred<Int>()
+    private val mtuChanged = CompletableDeferred<Int>()
     private val writeLock = Mutex()
 
     @Volatile
     private var pendingWrite: CompletableDeferred<Int>? = null
+
+    @Volatile
     private var gatt: BluetoothGatt? = null
     private var writeCharacteristic: BluetoothGattCharacteristic? = null
 
+    /** The characteristic listened on (`GattRolePicker`): `aaa2` unless the fountain says otherwise. */
+    @Volatile
+    private var notifyUuid: java.util.UUID = PetkitGatt.NOTIFY
+
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            Log.d(TAG, "connection state $newState, status $status")
             when {
                 newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS ->
-                    if (!gatt.discoverServices()) lost("service discovery did not start")
+                    connected.complete(Unit)
 
                 newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS ->
                     lost("disconnected (status $status)")
@@ -190,26 +221,17 @@ private class AndroidBleLink(private val context: Context, private val device: B
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-            val service = gatt.getService(PetkitGatt.SERVICE)
-            val write = service?.getCharacteristic(PetkitGatt.WRITE)
-            val notify = service?.getCharacteristic(PetkitGatt.NOTIFY)
-            if (status != BluetoothGatt.GATT_SUCCESS || write == null || notify == null) {
-                lost("no PetKit service")
-                return
-            }
-            writeCharacteristic = write
-            gatt.setCharacteristicNotification(notify, true)
-            val config = notify.getDescriptor(PetkitGatt.CLIENT_CONFIG)
-            if (config == null || !writeDescriptor(gatt, config)) requestMtu(gatt)
+            discovered.complete(status)
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            requestMtu(gatt)
+            if (descriptor.uuid == PetkitGatt.CLIENT_CONFIG) descriptorWritten.complete(status)
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            Log.d(TAG, "MTU $mtu, status $status")
             if (status == BluetoothGatt.GATT_SUCCESS) this@AndroidBleLink.mtu = mtu
-            ready.complete(Unit)
+            mtuChanged.complete(status)
         }
 
         override fun onCharacteristicChanged(
@@ -217,17 +239,13 @@ private class AndroidBleLink(private val context: Context, private val device: B
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray,
         ) {
-            if (characteristic.uuid == PetkitGatt.NOTIFY) notifications.trySend(value.copyOf())
+            if (characteristic.uuid == notifyUuid) notifications.trySend(value.copyOf())
         }
 
         @Deprecated("Called below Android 13 only")
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            if (characteristic.uuid ==
-                PetkitGatt.NOTIFY
-            ) {
-                characteristic.value?.let { notifications.trySend(it.copyOf()) }
-            }
+            if (characteristic.uuid == notifyUuid) characteristic.value?.let { notifications.trySend(it.copyOf()) }
         }
 
         override fun onCharacteristicWrite(
@@ -242,34 +260,107 @@ private class AndroidBleLink(private val context: Context, private val device: B
     // Deprecated in SDK 37 for a settings-object variant that Android 10-16 lack: this is PetKit's own call.
     @Suppress("DEPRECATION")
     suspend fun open() {
-        gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
+        Log.d(TAG, "connecting")
+        val gatt = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE)
             ?: throw BleLinkException(FountainLinkFailure.ConnectionLost, "connectGatt failed")
-        ready.await()
+        this.gatt = gatt
+        connected.await()
+        val notify = discoverServices(gatt)
+        enableNotifications(gatt, notify)
+        negotiateMtu(gatt)
+        Log.d(TAG, "ready, MTU $mtu")
+    }
+
+    /** The PetKit service discovered; returns its notify characteristic. */
+    private suspend fun discoverServices(gatt: BluetoothGatt): BluetoothGattCharacteristic {
+        val start = startOrRetry("service discovery") { GattStart.ofBoolean(gatt.discoverServices()) }
+        Log.d(TAG, "service discovery: $start")
+        if (start != GattStart.Started) throw lostException("service discovery did not start ($start)")
+        val status = discovered.await()
+        val service = gatt.getService(PetkitGatt.SERVICE)
+        val characteristics = service?.characteristics.orEmpty()
+        characteristics.forEach { Log.d(TAG, "characteristic ${it.uuid}: properties 0x${it.properties.toString(HEX)}") }
+        val roles = GattRolePicker.pick(
+            characteristics.map { GattCharacteristicInfo(it.uuid, it.properties) },
+            PetkitGatt.WRITE,
+            PetkitGatt.NOTIFY,
+        )
+        val write = roles.write?.let { service?.getCharacteristic(it) }
+        val notify = roles.notify?.let { service?.getCharacteristic(it) }
+        Log.d(
+            TAG,
+            "services: status $status, PetKit service ${service != null}, write ${roles.write}, notify ${roles.notify}",
+        )
+        if (status != BluetoothGatt.GATT_SUCCESS || write == null || notify == null) {
+            throw lostException("no PetKit service")
+        }
+        writeCharacteristic = write
+        notifyUuid = notify.uuid
+        return notify
+    }
+
+    /** Notifications on, the 0x2902 write awaited: going on without them, the session would hear nothing. */
+    private suspend fun enableNotifications(gatt: BluetoothGatt, notify: BluetoothGattCharacteristic) {
+        if (!gatt.setCharacteristicNotification(notify, true)) {
+            Log.d(TAG, "notifications refused by the phone")
+            throw lostException("notifications could not be enabled")
+        }
+        val config = notify.getDescriptor(PetkitGatt.CLIENT_CONFIG)
+        if (config == null) {
+            Log.d(TAG, "no 0x2902 descriptor: going on without writing it")
+            return
+        }
+        writeClientConfig(gatt, config)
+    }
+
+    private suspend fun writeClientConfig(gatt: BluetoothGatt, config: BluetoothGattDescriptor) {
+        val start = startOrRetry("descriptor write") { writeDescriptor(gatt, config) }
+        Log.d(TAG, "descriptor write: $start")
+        if (start != GattStart.Started) {
+            throw lostException("the notifications' descriptor write did not start ($start)")
+        }
+        val status = descriptorWritten.await()
+        Log.d(TAG, "descriptor written, status $status")
+        if (status != BluetoothGatt.GATT_SUCCESS) {
+            throw lostException("the notifications' descriptor write failed ($status)")
+        }
+    }
+
+    /** PetKit's MTU; a request the phone refuses leaves the default, as before. */
+    private suspend fun negotiateMtu(gatt: BluetoothGatt) {
+        val start = startOrRetry("MTU request") { GattStart.ofBoolean(gatt.requestMtu(PetkitGatt.REQUESTED_MTU)) }
+        Log.d(TAG, "MTU request: $start")
+        if (start == GattStart.Started) mtuChanged.await()
     }
 
     override suspend fun write(bytes: ByteArray) = writeLock.withLock {
-        val gatt = gatt ?: throw BleLinkException(FountainLinkFailure.ConnectionLost, "not connected")
-        val characteristic = writeCharacteristic
-            ?: throw BleLinkException(FountainLinkFailure.ConnectionLost, "no write characteristic")
+        val gatt = gatt ?: throw lostException("not connected")
+        val characteristic = writeCharacteristic ?: throw lostException("no write characteristic")
+        val cmd = PetkitFrames.cmdOf(bytes)
         // A frame is at most 17 bytes, under any MTU; cut it all the same if it were longer.
         val chunk = (mtu - ATT_HEADER).coerceAtLeast(PetkitGatt.DEFAULT_MTU - ATT_HEADER)
-        bytes.toList().chunked(chunk).forEach { part ->
+        val parts = bytes.toList().chunked(chunk)
+        parts.forEachIndexed { index, part ->
+            val what = "write cmd $cmd (${index + 1}/${parts.size})"
             val done = CompletableDeferred<Int>()
             pendingWrite = done
-            if (!send(gatt, characteristic, part.toByteArray())) {
-                throw BleLinkException(FountainLinkFailure.ConnectionLost, "the write did not start")
-            }
+            val start = startOrRetry(what) { send(gatt, characteristic, part.toByteArray()) }
+            Log.d(TAG, "$what: $start")
+            if (start != GattStart.Started) throw lostException("the write did not start ($start)")
             val status = withTimeoutOrNull(WRITE_TIMEOUT_MS) { done.await() }
                 ?: throw BleLinkException(FountainLinkFailure.Timeout, "the write did not complete")
-            if (status != BluetoothGatt.GATT_SUCCESS) {
-                throw BleLinkException(FountainLinkFailure.ConnectionLost, "the write failed ($status)")
-            }
+            Log.d(TAG, "$what: status $status")
+            if (status != BluetoothGatt.GATT_SUCCESS) throw lostException("the write failed ($status)")
         }
     }
 
     override fun close() {
+        Log.d(TAG, "closing")
         notifications.close()
-        ready.cancel()
+        connected.cancel()
+        discovered.cancel()
+        descriptorWritten.cancel()
+        mtuChanged.cancel()
         pendingWrite?.cancel()
         gatt?.let {
             it.disconnect()
@@ -279,46 +370,60 @@ private class AndroidBleLink(private val context: Context, private val device: B
     }
 
     private fun lost(why: String) {
-        val failure = BleLinkException(FountainLinkFailure.ConnectionLost, why)
-        ready.completeExceptionally(failure)
+        val failure = lostException(why)
+        connected.completeExceptionally(failure)
+        discovered.completeExceptionally(failure)
+        descriptorWritten.completeExceptionally(failure)
+        mtuChanged.completeExceptionally(failure)
         pendingWrite?.completeExceptionally(failure)
         notifications.close(failure)
     }
 
-    private fun requestMtu(gatt: BluetoothGatt) {
-        if (!gatt.requestMtu(PetkitGatt.REQUESTED_MTU)) ready.complete(Unit)
-    }
+    private fun lostException(why: String) = BleLinkException(FountainLinkFailure.ConnectionLost, why)
 
-    @Suppress("DEPRECATION")
-    private fun writeDescriptor(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor): Boolean {
-        val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeDescriptor(descriptor, enable) == BluetoothStatusCodes.SUCCESS
-        } else {
-            descriptor.value = enable
-            gatt.writeDescriptor(descriptor)
+    /** [start], retried while the client is busy; each retry is logged. */
+    private suspend fun startOrRetry(what: String, start: () -> GattStart): GattStart =
+        startWhileBusy(onBusy = { attempt, answer -> Log.d(TAG, "$what: $answer on attempt $attempt, retrying") }) {
+            start()
         }
-    }
-
-    /** The app writes with the characteristic's default type: with a response when it takes one. */
-    @Suppress("DEPRECATION")
-    private fun send(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray): Boolean {
-        val type = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) {
-            BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-        } else {
-            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-        }
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            gatt.writeCharacteristic(characteristic, value, type) == BluetoothStatusCodes.SUCCESS
-        } else {
-            characteristic.writeType = type
-            characteristic.value = value
-            gatt.writeCharacteristic(characteristic)
-        }
-    }
 
     private companion object {
         const val ATT_HEADER = 3
+        const val HEX = 16
         const val WRITE_TIMEOUT_MS = 5_000L
+    }
+}
+
+/** The one logcat tag of the fountain's Bluetooth steps: steps and status codes only, never data. */
+private const val TAG = "PetkitBle"
+
+/** Turns the fountain's notifications on through its 0x2902 descriptor. */
+@SuppressLint("MissingPermission")
+@Suppress("DEPRECATION")
+private fun writeDescriptor(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor): GattStart {
+    val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        GattStart.ofStatusCode(gatt.writeDescriptor(descriptor, enable))
+    } else {
+        descriptor.value = enable
+        GattStart.ofBoolean(gatt.writeDescriptor(descriptor))
+    }
+}
+
+/** The app writes with the characteristic's default type: with a response when it takes one. */
+@SuppressLint("MissingPermission")
+@Suppress("DEPRECATION")
+private fun send(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray): GattStart {
+    val type = if (characteristic.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) {
+        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+    } else {
+        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+    }
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        GattStart.ofStatusCode(gatt.writeCharacteristic(characteristic, value, type))
+    } else {
+        characteristic.writeType = type
+        characteristic.value = value
+        GattStart.ofBoolean(gatt.writeCharacteristic(characteristic))
     }
 }
