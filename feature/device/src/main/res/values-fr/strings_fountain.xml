@@ -135,7 +135,7 @@
     <string name="fountain_sync_done_none">Terminé : aucun nouveau passage</string>
     <string name="fountain_sync_bluetooth_unavailable">Ce téléphone n\'a pas de Bluetooth basse consommation : il ne peut pas synchroniser la fontaine.</string>
     <string name="fountain_sync_bluetooth_off">Le Bluetooth est désactivé. Activez-le, puis relancez la synchronisation.</string>
-    <string name="fountain_sync_not_found">Fontaine introuvable. Approchez le téléphone et réessayez.</string>
+    <string name="fountain_sync_not_found">Fontaine introuvable. L\'app PetKit la retient peut-être : fermez-la, approchez le téléphone et réessayez.</string>
     <string name="fountain_sync_secret_refused">La fontaine a refusé la clé d\'appairage fournie par petkit-local. Importez-la de nouveau depuis PetKit dans le panneau.</string>
     <string name="fountain_sync_clock_refused">La fontaine a refusé l\'heure qui lui a été donnée.</string>
     <string name="fountain_sync_stream_refused">La fontaine a refusé d\'envoyer ses passages.</string>

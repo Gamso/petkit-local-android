@@ -574,6 +574,14 @@ class FountainScreenTest {
         status.assertTextContains("Bluetooth is off. Turn it on, then sync again.")
         compose.onNodeWithTag(FountainTestTags.DRINK_SYNC_BUTTON).assertIsEnabled()
 
+        // A fountain PetKit's app holds stops advertising: the card names that likely cause.
+        state = state.copy(
+            drinkSync = DrinkSyncState(
+                step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.NotFound)),
+            ),
+        )
+        status.assertTextContains("PetKit's app may be holding it: close that app", substring = true)
+
         state = state.copy(
             drinkSync = DrinkSyncState(
                 step = DrinkSyncStep.Failed(DrinkSyncFailure.Link(FountainLinkFailure.PermissionMissing)),

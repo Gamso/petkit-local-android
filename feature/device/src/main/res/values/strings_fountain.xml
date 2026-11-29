@@ -128,7 +128,7 @@
     <!-- Why a sync failed. -->
     <string name="fountain_sync_bluetooth_unavailable">This phone has no Bluetooth Low Energy, so it cannot sync the fountain.</string>
     <string name="fountain_sync_bluetooth_off">Bluetooth is off. Turn it on, then sync again.</string>
-    <string name="fountain_sync_not_found">The fountain was not found. Bring the phone close to it and try again.</string>
+    <string name="fountain_sync_not_found">The fountain was not found. PetKit\'s app may be holding it: close that app, bring the phone close to the fountain and try again.</string>
     <string name="fountain_sync_secret_refused">The fountain refused the pairing key petkit-local gave. Import it again from PetKit in the panel.</string>
     <string name="fountain_sync_clock_refused">The fountain refused the time it was given.</string>
     <string name="fountain_sync_stream_refused">The fountain refused to send its drinks.</string>
