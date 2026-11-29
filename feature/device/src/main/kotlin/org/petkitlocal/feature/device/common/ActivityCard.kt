@@ -129,14 +129,18 @@ private const val CLIP_ASPECT = 1.6f
 /** The connector runs just inside the picture's edge. */
 private val CONNECTOR_INSET = 4.dp
 
+/**
+ * One row of a device's activity: its time in a column [timeWidth] wide, the pet's picture or the
+ * kind's symbol, the sentence, and the steps under it. The day card lists its last rows with it.
+ */
 @Composable
-private fun ActivityRow(
+internal fun ActivityRow(
     entry: ActivityEntry,
     zone: ZoneId,
     locale: Locale,
     timeWidth: Dp,
-    extras: ActivityRowExtras?,
-    onOpenClip: (MediaFile) -> Unit,
+    extras: ActivityRowExtras? = null,
+    onOpenClip: (MediaFile) -> Unit = {},
 ) {
     val colors = PkTheme.colors
     val labels = rememberServerLabels()

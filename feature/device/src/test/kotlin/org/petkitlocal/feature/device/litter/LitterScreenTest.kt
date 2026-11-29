@@ -8,8 +8,10 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -44,6 +46,7 @@ import org.petkitlocal.feature.device.DeviceNavigation
 import org.petkitlocal.feature.device.common.ActivityTestTags
 import org.petkitlocal.feature.device.common.CONFIRM_ARM_MS
 import org.petkitlocal.feature.device.common.CommandState
+import org.petkitlocal.feature.device.common.DayCardTestTags
 import org.petkitlocal.feature.device.common.DeviceTestTags
 import org.petkitlocal.feature.device.common.LiveCardUi
 import org.petkitlocal.feature.device.common.RecentClipsUi
@@ -63,6 +66,7 @@ class LitterScreenTest {
         onBack = { calls += "back" },
         onOpenSettings = { calls += "settings:$it" },
         onOpenHistory = { calls += "history:$it" },
+        onOpenHistoryOn = { id, day -> calls += "history:$id:$day" },
         onOpenDevice = { calls += "device:$it" },
     )
 
@@ -70,6 +74,7 @@ class LitterScreenTest {
         onRefresh = { calls += "refresh" },
         onModeToggle = { key, on -> calls += "mode:$key:$on" },
         onPetFilter = { calls += "pet:$it" },
+        onSelectDay = { calls += "day:$it" },
         onHotspot = { calls += "hotspot:$it" },
         commands = PageCommandCallbacks(
             onAction = { calls += "action:${it.key}" },
@@ -113,16 +118,68 @@ class LitterScreenTest {
     }
 
     @Test
-    fun `the chart can be filtered on a pet, and the activity leads to History`() {
+    fun `the chart can be filtered on a pet, and the day card leads to History on its day`() {
         show(LitterFixtures.content)
 
-        scrollTo("Visits over the day")
-        compose.onNodeWithContentDescription("Chart of 4 visits today, by time and duration").assertExists()
+        scrollTo("Today · 4 visits")
+        compose.onNodeWithContentDescription("Chart of 4 visits, by time and duration").assertExists()
         compose.onAllNodesWithText("Tigrou", useUnmergedTree = true).onFirst().performClick()
         scrollTo("See all in History")
         compose.onNodeWithText("See all in History").performClick()
 
-        assertEquals(listOf("pet:2", "history:1002"), calls)
+        assertEquals(listOf("pet:2", "history:1002:2026-11-15"), calls)
+    }
+
+    @Test
+    fun `the strip reads each of the last seven days with its count, today selected, and picks one`() {
+        show(LitterFixtures.content)
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(DayCardTestTags.CARD))
+
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today))
+            .assertContentDescriptionEquals("Today, Sunday 15 November, 4 visits")
+            .assertIsSelected()
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today.minusDays(5)))
+            .assertContentDescriptionEquals("Tuesday 10 November, 7 visits")
+            .assertIsNotSelected()
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today.minusDays(4)))
+            .assertContentDescriptionEquals("Wednesday 11 November, 0 visits")
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today.minusDays(7))).assertDoesNotExist()
+        // The summary is the card's heading, its figures in words.
+        compose.onNodeWithTag(DayCardTestTags.SUMMARY)
+            .assert(hasContentDescription("Today, Sunday 15 November, 4 visits, average weight 5.5", substring = true))
+
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today.minusDays(5))).performClick()
+        assertEquals(listOf("day:2026-11-10"), calls)
+    }
+
+    // The summary line keeps each of its parts on one line: their spaces are no-break spaces.
+    @Test
+    fun `a day picked on the strip shows its count, its chart and its last three cards`() {
+        show(LitterFixtures.earlierDay)
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(DayCardTestTags.HISTORY))
+
+        compose.onNodeWithTag(DayCardTestTags.day(Household.today.minusDays(5))).assertIsSelected()
+        compose.onNodeWithText("Tue 10 Nov · 7 visits", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Chart of 7 visits, by time and duration").assertExists()
+        // Newest first: the last three of the seven, none of today's.
+        listOf(1056L, 1055L, 1054L).forEach { compose.onNodeWithTag(ActivityTestTags.row(it)).assertExists() }
+        compose.onNodeWithTag(ActivityTestTags.row(1053)).assertDoesNotExist()
+        compose.onNodeWithTag(ActivityTestTags.row(16)).assertDoesNotExist()
+        // The Today card still compares today with yesterday.
+        compose.onNodeWithContentDescription("Visits, 4, 2 more than yesterday").assertExists()
+
+        compose.onNodeWithText("See all in History").performClick()
+        assertEquals(listOf("history:1002:2026-11-10"), calls)
+    }
+
+    @Test
+    fun `a day without a visit says so, and lists nothing under its chart`() {
+        show(LitterFixtures.content.copy(page = LitterFixtures.page(selected = Household.today.minusDays(4))))
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(DayCardTestTags.HISTORY))
+
+        compose.onNodeWithText("Wed 11 Nov · 0 visits").assertExists()
+        compose.onNodeWithText("No visit that day.").assertExists()
+        compose.onNodeWithTag(ActivityTestTags.row(16)).assertDoesNotExist()
     }
 
     @Test
@@ -145,19 +202,28 @@ class LitterScreenTest {
     @Test
     fun `a failed step says so with its reason, and pets the box could not tell are a pet`() {
         show(LitterFixtures.content)
-        scrollTo("A pet spent")
+        scrollTo("Tigrou spent")
 
         compose.onNodeWithTag(ActivityTestTags.row(14))
             .assert(hasContentDescription("${time(6, 22)}, Deodorizing failed", substring = true))
-        compose.onNodeWithTag(ActivityTestTags.row(10))
-            .assert(hasContentDescription("${time(1, 22)}, Cleaning failed: bin full", substring = true))
         // Tigrou has no photo: its initial stands for it.
         compose.onNode(hasText("T") and hasAnyAncestor(hasTestTag(ActivityTestTags.row(14))), useUnmergedTree = true)
             .assertExists()
+        // A pet seen stays a single row; the day card lists the last three cards only.
+        compose.onNodeWithTag(ActivityTestTags.row(13)).assertContentDescriptionEquals("${time(5, 10)}, A pet came by")
+        compose.onNodeWithTag(ActivityTestTags.row(11)).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a stopped cleaning says why, and a visit the box could not attribute is a pet's`() {
+        // The day's earlier cards, once they are its last three.
+        show(LitterFixtures.content.copy(page = LitterFixtures.page(today = LitterFixtures.todayItems.drop(3))))
+        scrollTo("A pet spent")
+        compose.onNodeWithTag(ActivityTestTags.row(10))
+            .assert(hasContentDescription("${time(1, 22)}, Cleaning failed: bin full", substring = true))
         compose.onNodeWithTag(ActivityTestTags.row(9))
             .assertContentDescriptionEquals("${time(0, 40)}, A pet spent 40 seconds")
-        // A pet seen and a scheduled cleaning stay single rows.
-        compose.onNodeWithTag(ActivityTestTags.row(13)).assertContentDescriptionEquals("${time(5, 10)}, A pet came by")
+        // A scheduled cleaning stays a single row.
         compose.onNodeWithText("Cleaning done", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Periodic", useUnmergedTree = true).assertExists()
     }

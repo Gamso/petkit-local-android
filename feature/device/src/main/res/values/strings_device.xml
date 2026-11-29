@@ -83,6 +83,12 @@
     <string name="device_activity">Activity</string>
     <string name="device_activity_empty">Nothing yet today.</string>
     <string name="device_see_history">See all in History</string>
+    <!-- The day card (issue #126). Date patterns (java.time): the summary line's, and TalkBack's for a day. -->
+    <string name="day_card_today">Today</string>
+    <string name="day_card_date_pattern">EEE d MMM</string>
+    <string name="day_card_spoken_date_pattern">EEEE d MMMM</string>
+    <!-- %1$s is a spoken date: Sunday 15 November. -->
+    <string name="day_card_spoken_today">Today, %1$s</string>
     <!-- The thumbnail of a row's clip, read by TalkBack. -->
     <string name="device_activity_play">Play the video</string>
     <string name="activity_visit">%1$s spent %2$s</string>

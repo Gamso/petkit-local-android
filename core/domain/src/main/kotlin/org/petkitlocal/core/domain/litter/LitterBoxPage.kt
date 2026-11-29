@@ -1,6 +1,8 @@
 package org.petkitlocal.core.domain.litter
 
+import java.time.LocalDate
 import org.petkitlocal.core.domain.activity.ActivityEntry
+import org.petkitlocal.core.domain.devicepage.DayCount
 import org.petkitlocal.core.domain.devicepage.Hotspot
 import org.petkitlocal.core.domain.home.DeviceStatus
 import org.petkitlocal.core.domain.model.Device
@@ -19,17 +21,18 @@ data class LitterBoxPage(
     val actions: List<DeviceAction>,
     val today: VisitStats,
     val yesterday: VisitStats,
-    /** Today's toilet visits, oldest first: the dots of the 24-hour chart. */
-    val visits: List<Visit>,
+    /** The day strip: this box's visits on each of the last seven days, oldest first, ending today. */
+    val week: List<DayCount>,
+    /** The day the day card shows, one of [week]'s: today unless another was picked. */
+    val day: LitterDay,
     /** Pets in the household's order, which picks their colour. */
     val pets: List<Pet>,
-    /** Today's cards of this device, newest first, each with its follow-ups. */
-    val activity: List<ActivityEntry>,
     /** The Pura Air (K3) in the box's K3 slot, when it has one and the cache holds it. */
     val puraAir: Device? = null,
 ) {
-    /** The pets the chart can be filtered on: those with a visit today, in the household's order. */
-    val chartPets: List<Pet> get() = visits.mapNotNull { it.petId }.toSet().let { ids -> pets.filter { it.id in ids } }
+    /** The pets the chart can be filtered on: those with a visit that day, in the household's order. */
+    val chartPets: List<Pet>
+        get() = day.visits.mapNotNull { it.petId }.toSet().let { ids -> pets.filter { it.id in ids } }
 
     /** A pet's place in the household's order, which picks its colour; null for an unknown pet. */
     fun colorIndexOf(petId: Long?): Int? = pets.indexOfFirst { it.id == petId }.takeIf { it >= 0 }
@@ -40,6 +43,21 @@ data class DeviceMode(val key: String, val name: String, val on: Boolean)
 
 /** A day's toilet visits on one box. [averageDurationSec] is null when no visit had a duration. */
 data class VisitStats(val visits: Int, val averageDurationSec: Int?)
+
+/**
+ * One day of a box in the day card (issue #126): its visits counted, their average weight, the
+ * dots of the 24-hour chart and the day's last cards.
+ */
+data class LitterDay(
+    val date: LocalDate,
+    val stats: VisitStats,
+    /** The pets' average weight over the day's weighed visits; null when none was weighed. */
+    val averageWeightG: Int?,
+    /** The day's toilet visits, oldest first: the dots of the 24-hour chart. */
+    val visits: List<Visit>,
+    /** The day's last cards of this box, newest first, each with its follow-ups: at most [LitterRules.LATEST]. */
+    val latest: List<ActivityEntry>,
+)
 
 /** One dot of the 24-hour chart. */
 data class Visit(

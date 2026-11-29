@@ -1,9 +1,12 @@
 package org.petkitlocal.core.domain.litter
 
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 import org.petkitlocal.core.domain.activity.ActivityRules
 import org.petkitlocal.core.domain.device.ActionSwitches
+import org.petkitlocal.core.domain.devicepage.DayCount
+import org.petkitlocal.core.domain.devicepage.DayStripRules
 import org.petkitlocal.core.domain.devicepage.HotspotRules
 import org.petkitlocal.core.domain.devicepage.LitterParts
 import org.petkitlocal.core.domain.home.HomeRules
@@ -25,33 +28,51 @@ object LitterRules {
     private const val MINUTES_PER_HOUR = 60
     private const val MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR
 
+    /** How many of the selected day's cards the day card lists; History has the rest. */
+    const val LATEST = 3
+
     /**
-     * @param today the cards of the local day shown, any device; [yesterday] those of the day before.
+     * @param days the cards of each local day of the strip ending on [today] (any device; a day
+     *   not cached yet is missing or empty), which gives today, yesterday and the [selected] day.
      * @param zone the phone's time zone, which places a visit on the chart.
      * @param puraAir the Pura Air paired with [device], if known (see [LitterParts]).
      */
-    @Suppress("LongParameterList") // The page's sources, the zone and the paired Pura Air.
+    @Suppress("LongParameterList") // The page's sources, the days it shows, the zone and the paired Pura Air.
     fun page(
         device: Device,
         pets: List<Pet>,
-        today: List<TimelineItem>,
-        yesterday: List<TimelineItem>,
+        days: Map<LocalDate, List<TimelineItem>>,
+        today: LocalDate,
+        selected: LocalDate,
         zone: ZoneId,
         puraAir: Device? = null,
     ): LitterBoxPage {
-        val mine = today.filter { it.deviceId == device.id }
+        val mine = { date: LocalDate -> days[date].orEmpty().filter { it.deviceId == device.id } }
+        val shown = DayStripRules.selected(today, selected)
         return LitterBoxPage(
             device = device,
             status = HomeRules.status(device),
             modes = modes(device),
             hotspots = HotspotRules.litterBox(device, puraAir),
             actions = ActionSwitches.of(device, LitterParts.actions(device, puraAir)),
-            today = visitStats(mine),
-            yesterday = visitStats(yesterday.filter { it.deviceId == device.id }),
-            visits = visits(mine, zone),
+            today = visitStats(mine(today)),
+            yesterday = visitStats(mine(today.minusDays(1))),
+            week = DayStripRules.days(today).map { DayCount(it, visitStats(mine(it)).visits) },
+            day = day(shown, mine(shown), pets, zone),
             pets = pets,
-            activity = ActivityRules.entries(mine, pets),
             puraAir = puraAir,
+        )
+    }
+
+    /** The day card's [date], from one box's cards of that day ([items], newest first). */
+    fun day(date: LocalDate, items: List<TimelineItem>, pets: List<Pet>, zone: ZoneId): LitterDay {
+        val weights = items.filter { it.isToiletVisit }.mapNotNull { it.weightG }
+        return LitterDay(
+            date = date,
+            stats = visitStats(items),
+            averageWeightG = weights.takeIf { it.isNotEmpty() }?.average()?.roundToInt(),
+            visits = visits(items, zone),
+            latest = ActivityRules.entries(items.take(LATEST), pets),
         )
     }
 

@@ -11,12 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.LocalDate
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.litter.LitterBoxPage
 import org.petkitlocal.core.ui.rememberServerLabels
 import org.petkitlocal.feature.device.DeviceNavigation
-import org.petkitlocal.feature.device.common.ActivityCard
 import org.petkitlocal.feature.device.common.CameraLiveCard
 import org.petkitlocal.feature.device.common.CameraLiveFullscreen
 import org.petkitlocal.feature.device.common.DeviceHeader
@@ -33,6 +33,7 @@ data class LitterCallbacks(
     val onRefresh: () -> Unit = {},
     val onModeToggle: (String, Boolean) -> Unit = { _, _ -> },
     val onPetFilter: (Long?) -> Unit = {},
+    val onSelectDay: (LocalDate) -> Unit = {},
     val onHotspot: (DevicePart?) -> Unit = {},
     val commands: PageCommandCallbacks = PageCommandCallbacks(),
 )
@@ -53,6 +54,7 @@ internal fun LitterRoute(navigation: DeviceNavigation, viewModel: LitterViewMode
             },
             onModeToggle = viewModel::onModeToggle,
             onPetFilter = viewModel::onPetFilter,
+            onSelectDay = viewModel::onSelectDay,
             onHotspot = viewModel::onHotspot,
             commands = PageCommandCallbacks(
                 onAction = viewModel::onAction,
@@ -67,8 +69,8 @@ internal fun LitterRoute(navigation: DeviceNavigation, viewModel: LitterViewMode
 /**
  * The litter box page (SPEC.md §5.3): header with the mode chips and the settings gear, a
  * camera's live card, the hero with its hotspots, the live status line, today against yesterday,
- * the 24-hour chart, the day's activity, a camera's recent clips, and the action sheet every
- * device screen shares.
+ * the day card (the last seven days, and the picked day's chart and last cards), a camera's recent
+ * clips, and the action sheet every device screen shares.
  */
 @Composable
 internal fun LitterScreen(
@@ -163,8 +165,15 @@ private fun LazyListScope.litterContent(
         }
     }
     item(key = "today") { TodayCard(page, Modifier.gutter()) }
-    item(key = "chart") { VisitsChartCard(page, uiState.petFilter, callbacks.onPetFilter, Modifier.gutter()) }
-    item(key = "activity") {
-        ActivityCard(page.activity, uiState.zone, { navigation.onOpenHistory(page.device.id) }, Modifier.gutter())
+    item(key = "day") {
+        LitterDayCard(
+            page = page,
+            zone = uiState.zone,
+            petFilter = uiState.petFilter,
+            onPetFilter = callbacks.onPetFilter,
+            onSelectDay = callbacks.onSelectDay,
+            onOpenHistory = { day -> navigation.onOpenHistoryOn(page.device.id, day) },
+            modifier = Modifier.gutter(),
+        )
     }
 }

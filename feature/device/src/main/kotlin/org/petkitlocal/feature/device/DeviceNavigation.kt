@@ -3,6 +3,7 @@ package org.petkitlocal.feature.device
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import java.time.LocalDate
 import kotlinx.serialization.Serializable
 import org.petkitlocal.core.domain.model.MediaFile
 import org.petkitlocal.feature.device.quickactions.QuickActionsHost
@@ -29,6 +30,8 @@ data class DeviceNavigation(
      * activity and action sheet.
      */
     val onOpenHistory: (deviceId: Long) -> Unit = {},
+    /** History, narrowed to this device and opened on [day]: the litter box's day card leads there. */
+    val onOpenHistoryOn: (deviceId: Long, day: LocalDate) -> Unit = { deviceId, _ -> onOpenHistory(deviceId) },
     /** Another device's screen: a Bluetooth accessory's from its parent, and the other way round. */
     val onOpenDevice: (deviceId: Long) -> Unit = {},
     /** One of a camera's recent clips, in the clip player. */

@@ -27,8 +27,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The litter box page in light/dark x EN/FR, the busiest state also at 130 % font scale: a Pura
- * Max with its day, a Purobot Ultra in trouble with its live card's still, its actions unfolded and
- * its recent clips, and a hotspot's explanation. The golden images are in src/test/screenshots.
+ * Max with its day (and its day card alone, an earlier day picked), a Purobot Ultra in trouble with
+ * its live card's still, its actions unfolded and its recent clips, and a hotspot's explanation.
+ * The golden images are in src/test/screenshots.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -109,6 +110,22 @@ class LitterScreenshotTest(private val variant: ScreenshotVariant) {
         )
         capture("litter_k3_light_off") {
             PreviewImages { Screen(state.copy(page = off), expanded = true) }
+        }
+    }
+
+    /**
+     * The day card alone (issue #126), an earlier day picked on its strip: seven visits, the
+     * average weight, the chart and the last three cards. The page above shows it on today.
+     */
+    @Test
+    fun dayCard() {
+        val state = LitterFixtures.earlierDay
+        capture("litter_day_card") {
+            PreviewImages {
+                Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
+                    LitterDayCard(state.page!!, state.zone, petFilter = null, {}, {}, {})
+                }
+            }
         }
     }
 

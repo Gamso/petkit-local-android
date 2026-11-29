@@ -53,14 +53,21 @@
     <string name="litter_visits">Passages</string>
     <string name="litter_average_visit">Passage moyen</string>
     <string name="litter_no_average">–</string>
-    <string name="litter_chart_title">Passages de la journée</string>
     <string name="litter_chart_all">Tous</string>
     <string name="litter_chart_minutes">min</string>
     <string name="litter_chart_empty">Aucun passage aujourd\'hui.</string>
+    <string name="litter_chart_empty_day">Aucun passage ce jour-là.</string>
     <plurals name="litter_chart_description">
-        <item quantity="one">Graphique de %1$d passage aujourd\'hui, par heure et durée</item>
-        <item quantity="many">Graphique de %1$d passages aujourd\'hui, par heure et durée</item>
-        <item quantity="other">Graphique de %1$d passages aujourd\'hui, par heure et durée</item>
+        <item quantity="one">Graphique de %1$d passage, par heure et durée</item>
+        <item quantity="many">Graphique de %1$d passages, par heure et durée</item>
+        <item quantity="other">Graphique de %1$d passages, par heure et durée</item>
     </plurals>
+    <plurals name="litter_day_visits">
+        <item quantity="one">%1$d passage</item>
+        <item quantity="many">%1$d passages</item>
+        <item quantity="other">%1$d passages</item>
+    </plurals>
+    <string name="litter_day_average_weight">moy. %1$s</string>
+    <string name="litter_day_average_weight_spoken">poids moyen %1$s</string>
     <string name="litter_hour">%1$d h</string>
 </resources>
