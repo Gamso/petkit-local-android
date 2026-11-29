@@ -9,11 +9,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,8 +36,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.petkitlocal.core.designsystem.component.PkCard
@@ -60,19 +68,15 @@ internal fun SignInForm(uiState: SignInUiState, actions: SignInActions, focus: S
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 modifier = Modifier.focusRequester(focus.address).testTag(SignInTestTags.ADDRESS),
             )
-            PkTextField(
+            PkPasswordField(
                 value = uiState.password,
                 onValueChange = actions.onPasswordChange,
                 label = stringResource(R.string.auth_password_label),
+                visible = uiState.passwordVisible,
                 supporting = passwordError,
                 isError = passwordError != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                visualTransformation = if (uiState.passwordVisible) {
-                    VisualTransformation.None
-                } else {
-                    PasswordVisualTransformation()
-                },
+                imeAction = ImeAction.Done,
+                onImeAction = submit,
                 trailing = { PasswordVisibilityButton(uiState.passwordVisible, actions.onTogglePasswordVisibility) },
                 modifier = Modifier.focusRequester(focus.password).testTag(SignInTestTags.PASSWORD),
             )
@@ -162,7 +166,6 @@ internal fun PkTextField(
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     OutlinedTextField(
@@ -170,23 +173,76 @@ internal fun PkTextField(
         onValueChange = onValueChange,
         label = { Text(label) },
         placeholder = placeholder?.let { { Text(it, color = PkTheme.colors.onSurfaceMuted) } },
-        supportingText = supporting?.let {
-            {
-                Text(
-                    it,
-                    color = if (isError) PkTheme.colors.danger else PkTheme.colors.onSurfaceMuted,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
-            }
-        },
+        supportingText = supporting?.let { { SupportingText(it, isError) } },
         isError = isError,
         singleLine = true,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        visualTransformation = visualTransformation,
         trailingIcon = trailing,
         shape = PkTheme.shapes.field,
         textStyle = PkTheme.typography.bodyLarge,
         modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/**
+ * A password field: [PkTextField]'s look, with the text masked unless [visible]. A secure field keeps
+ * its text in a [TextFieldState], so the screen's string is copied in when it changes from outside
+ * (the view model clears a rejected password) and every edit is reported through [onValueChange];
+ * that copy is not an edit and is never reported back.
+ * The IME action runs [onImeAction] when given, else its default (Next moves the focus on).
+ */
+@Suppress("LongParameterList") // A text field's own parameters, passed through.
+@Composable
+internal fun PkPasswordField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    visible: Boolean,
+    imeAction: ImeAction,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    isError: Boolean = false,
+    onImeAction: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val state = rememberTextFieldState(value)
+    val screenValue by rememberUpdatedState(value)
+    val reportChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+    }
+    LaunchedEffect(state) {
+        // Only what the user typed is an edit. The text copied in from the screen already is the
+        // screen's value, and echoing it would undo what came with it: the view model clears a
+        // rejected password together with setting its error, and an edit clears the error.
+        snapshotFlow { state.text.toString() }.collect { if (it != screenValue) reportChange(it) }
+    }
+    OutlinedSecureTextField(
+        state = state,
+        label = { Text(label) },
+        supportingText = supporting?.let { { SupportingText(it, isError) } },
+        isError = isError,
+        textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Password,
+            imeAction = imeAction,
+        ),
+        onKeyboardAction = onImeAction?.let { action -> KeyboardActionHandler { action() } },
+        trailingIcon = trailing,
+        shape = PkTheme.shapes.field,
+        textStyle = PkTheme.typography.bodyLarge,
+        modifier = modifier.fillMaxWidth(),
+    )
+}
+
+/** The line under a field: its error in the danger colour, or its help; TalkBack reads it out. */
+@Composable
+private fun SupportingText(text: String, isError: Boolean) {
+    Text(
+        text,
+        color = if (isError) PkTheme.colors.danger else PkTheme.colors.onSurfaceMuted,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }

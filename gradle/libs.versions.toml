@@ -3,6 +3,8 @@
 [versions]
 # SDK levels are read by the convention plugins (build-logic), not by Dependabot.
 compileSdk = "37"
+# Compose 1.13 (BOM 2026.11.01) needs 37.1 to compile against; targetSdk stays 37.
+compileSdkMinor = "1"
 targetSdk = "37"
 minSdk = "29"
 jvmTarget = "17"
@@ -13,7 +15,7 @@ ksp = "2.3.14"
 hilt = "2.60.1"
 
 androidx-activity = "1.13.0"
-androidx-compose-bom = "2026.09.00"
+androidx-compose-bom = "2026.11.01"
 androidx-core = "1.19.1"
 androidx-datastore = "1.3.0"
 androidx-hilt = "1.4.0"

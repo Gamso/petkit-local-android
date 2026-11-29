@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -244,14 +245,17 @@ private fun PlayerControls(player: Player, state: ClipState, modifier: Modifier 
                     .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
+        // The track grows once the clip's length is known; the thumb follows playback or the finger.
+        val range = 0f..duration.toFloat().coerceAtLeast(1f)
+        val slider = remember(range) { SliderState(position, trackRange = range) }
+        slider.value = position
         Slider(
-            value = position,
+            state = slider,
             onValueChange = { seeking = it },
             onValueChangeFinished = {
                 seeking?.let { player.seekTo(it.toLong()) }
                 seeking = null
             },
-            valueRange = 0f..duration.toFloat().coerceAtLeast(1f),
             enabled = duration > 0,
             colors = SliderDefaults.colors(
                 thumbColor = OnScrim,

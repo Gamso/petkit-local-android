@@ -144,6 +144,35 @@ class SignInScreenTest {
     }
 
     @Test
+    fun `a rejected password cleared by the view model keeps its error, and the clearing is not an edit`() {
+        // The view model's own rule: an edit clears the failure. A wrong password is dropped
+        // with the failure set in the same update, which the field must not report back as typed.
+        var state by mutableStateOf(filled.copy(password = ""))
+        val stateful = SignInActions(
+            onPasswordChange = {
+                calls += "password:$it"
+                state = state.copy(password = it, failure = null)
+            },
+        )
+        compose.setContent { PkTheme { SignInScreen(state, stateful) } }
+        compose.onNodeWithTag(SignInTestTags.PASSWORD).performTextInput("not-the-password")
+        compose.waitForIdle() // the field reports its text once the frame is done
+        assertEquals("not-the-password", state.password)
+
+        state = state.copy(password = "", failure = SignInFailure.WrongPassword(1.seconds), lockedSeconds = 1)
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Wrong password.").assertExists()
+        assertEquals(listOf("password:not-the-password"), calls)
+
+        // The field is empty again, and the next attempt is typed and reported as usual.
+        compose.onNodeWithTag(SignInTestTags.PASSWORD).performTextInput("demo")
+        compose.waitForIdle()
+        assertEquals("demo", state.password)
+        compose.onNodeWithText("Wrong password.").assertDoesNotExist()
+    }
+
+    @Test
     fun `one second left is singular`() {
         show(filled.copy(failure = SignInFailure.LockedOut(1.seconds), lockedSeconds = 1))
         compose.onNodeWithTag(SignInTestTags.SUBMIT).assertTextContains("Try again in 1 second")
