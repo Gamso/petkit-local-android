@@ -22,6 +22,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
@@ -31,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -182,10 +184,12 @@ private fun NumberEditor(state: SettingEditorState, onSave: (EntityValue) -> Uni
             draft = EntityWrites.snap(entity, draft - step)
         })
         if (min != null && max != null && max > min) {
+            val range = min.toFloat()..max.toFloat()
+            val slider = remember(range) { SliderState(draft.coerceIn(min, max).toFloat(), trackRange = range) }
+            slider.value = draft.coerceIn(min, max).toFloat()
             Slider(
-                value = draft.coerceIn(min, max).toFloat(),
+                state = slider,
                 onValueChange = { draft = EntityWrites.snap(entity, it.toDouble()) },
-                valueRange = min.toFloat()..max.toFloat(),
                 colors = SliderDefaults.colors(
                     thumbColor = PkTheme.colors.accent,
                     activeTrackColor = PkTheme.colors.accent,
@@ -286,15 +290,15 @@ private fun TimeEditor(state: SettingEditorState, onSave: (EntityValue) -> Unit,
                 clockDialColor = colors.surfaceMuted,
                 selectorColor = colors.accent,
                 clockDialSelectedContentColor = colors.onAccent,
-                clockDialUnselectedContentColor = colors.onSurface,
+                clockDialContentColor = colors.onSurface,
                 periodSelectorSelectedContainerColor = colors.accentContainer,
                 periodSelectorSelectedContentColor = colors.onAccentContainer,
-                periodSelectorUnselectedContentColor = colors.onSurfaceMuted,
+                periodSelectorContentColor = colors.onSurfaceMuted,
                 periodSelectorBorderColor = colors.outline,
                 timeSelectorSelectedContainerColor = colors.accentContainer,
                 timeSelectorSelectedContentColor = colors.onAccentContainer,
-                timeSelectorUnselectedContainerColor = colors.surfaceMuted,
-                timeSelectorUnselectedContentColor = colors.onSurface,
+                timeSelectorContainerColor = colors.surfaceMuted,
+                timeSelectorContentColor = colors.onSurface,
             ),
         )
     }
