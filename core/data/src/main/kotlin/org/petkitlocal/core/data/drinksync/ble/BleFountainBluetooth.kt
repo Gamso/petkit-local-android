@@ -11,7 +11,8 @@ import org.petkitlocal.core.domain.drinksync.FountainSecret
 /**
  * [FountainBluetooth] on a [BleTransport]: the link opened, [Ctw3Session] run over it, the link
  * closed whatever happened (cancellation included). The secret's bytes are copied for the session
- * only and zeroed after it. Nothing here logs.
+ * only and zeroed after it. Nothing here logs; the transport logs only its steps and their status
+ * codes, never a frame's bytes, a payload or the secret.
  */
 class BleFountainBluetooth @Inject constructor(private val transport: BleTransport, private val clock: Clock) :
     FountainBluetooth {

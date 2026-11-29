@@ -105,6 +105,16 @@ object PetkitFrames {
     }
 
     /**
+     * The command number of a frame [encode] built, or null if [frame] is not one: what the
+     * transport logs of a write, never the bytes themselves.
+     */
+    fun cmdOf(frame: ByteArray): Int? {
+        val isCommand = frame.size >= COMMAND_HEADER_LEN &&
+            (0 until COMMAND_HEADER.size).all { frame[it] == COMMAND_HEADER[it] }
+        return if (isCommand) frame[3].toInt() and 0xFF else null
+    }
+
+    /**
      * Gathers the bytes the fountain notifies into whole frames. A notification is normally one
      * frame, but nothing in GATT promises it: one may be cut across notifications (an MTU smaller
      * than the frame), or two may share one. Bytes before a header are skipped, as is a trailer.
