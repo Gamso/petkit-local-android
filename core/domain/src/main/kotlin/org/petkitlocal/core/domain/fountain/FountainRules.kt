@@ -4,6 +4,7 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 import org.petkitlocal.core.domain.activity.ActivityRules
 import org.petkitlocal.core.domain.device.EntityWrites
+import org.petkitlocal.core.domain.devicepage.DrinkRecording
 import org.petkitlocal.core.domain.devicepage.FountainParts
 import org.petkitlocal.core.domain.devicepage.HotspotRules
 import org.petkitlocal.core.domain.home.HomeRules
@@ -74,7 +75,7 @@ object FountainRules {
         val cards = today.filter { it.deviceId == device.id }
         val mine = cards.filter { it.isDrink }
         val before = yesterday.filter { it.deviceId == device.id && it.isDrink }
-        val recordsDrinks = FountainParts.recordsDrinks(device)
+        val recording = FountainParts.drinkRecording(device)
         val drinksOfBothDays = mine + before
         return FountainPage(
             device = device,
@@ -84,13 +85,13 @@ object FountainRules {
             modeBar = modeBar(device),
             hotspots = HotspotRules.fountain(device),
             actions = FountainParts.actions(device),
-            recordsDrinks = recordsDrinks,
+            drinkRecording = recording,
             today = drinkStats(mine),
             yesterday = drinkStats(before),
             durationsKnown = drinksOfBothDays.isEmpty() || drinksOfBothDays.any { it.durationSec != null },
             pumpTodaySec = pumpToday(device),
             drinks = drinks(mine, zone),
-            perPet = if (recordsDrinks) perPet(pets, mine, before) else emptyList(),
+            perPet = if (recording != DrinkRecording.None) perPet(pets, mine, before) else emptyList(),
             pets = pets,
             activity = ActivityRules.entries(cards, pets),
         )

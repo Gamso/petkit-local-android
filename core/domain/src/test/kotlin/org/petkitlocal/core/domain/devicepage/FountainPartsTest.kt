@@ -87,11 +87,23 @@ class FountainPartsTest {
             FountainParts.of("w7h"),
         )
         assertNull(FountainParts.of("w9"))
-        // Only the W7H records drinks; a model the table does not know is not narrowed.
+        // The W7H reports its drinks; a model the table does not know is not narrowed.
         assertTrue(FountainParts.recordsDrinks(w7hAsMocked))
         assertFalse(FountainParts.recordsDrinks(w5()))
-        assertFalse(FountainParts.recordsDrinks(ctw3))
+        assertTrue(FountainParts.recordsDrinks(ctw3))
         assertTrue(FountainParts.recordsDrinks(w5(type = "w9")))
+    }
+
+    @Test
+    fun `a CTW3's drinks are read by the phone, a W7H's reported, a W5's never kept`() {
+        assertEquals(DrinkRecording.Reported, FountainParts.drinkRecording(w7hAsMocked))
+        assertEquals(DrinkRecording.PhoneSync, FountainParts.drinkRecording(ctw3))
+        assertEquals(DrinkRecording.PhoneSync, FountainParts.drinkRecording(ctw3.copy(type = "CTW3")))
+        listOf("w5", "w4", "ctw2").forEach {
+            assertEquals(DrinkRecording.None, FountainParts.drinkRecording(w5(type = it)), it)
+        }
+        // A model the server adds later is taken to report them, its cards saying whether it does.
+        assertEquals(DrinkRecording.Reported, FountainParts.drinkRecording(w5(type = "w9")))
     }
 
     @Test

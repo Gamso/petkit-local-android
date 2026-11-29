@@ -18,6 +18,7 @@ import java.time.Instant
 import kotlinx.coroutines.delay
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.devicepage.DrinkRecording
 import org.petkitlocal.core.domain.fountain.FountainPage
 import org.petkitlocal.core.domain.model.EntityValue
 import org.petkitlocal.core.ui.BluetoothPermissionRequests
@@ -120,8 +121,8 @@ private const val TICK_MS = 60_000L
  * The fountain page: header with the settings gear; under it the battery and the features that
  * are on, and for a Bluetooth fountain when it was seen and through which device (online or not);
  * a camera's live card; the hero with the parts the model has, the live status line, today against yesterday, the
- * drinks' 24-hour chart and the day's activity on a fountain that records them, a CTW3's drink
- * history synced over the phone's Bluetooth, a camera's recent
+ * drinks' 24-hour chart and the day's activity on a fountain that records them (a CTW3's are those
+ * the phone synced over its Bluetooth, the card above saying how), a camera's recent
  * clips, and the action sheet every device screen shares. When the server lets the fountain's
  * mode be set, the sheet's collapsed row is the mode selector, every action behind More; a
  * cordless fountain's battery mode there opens its times, and their editors over them.
@@ -252,7 +253,13 @@ private fun LazyListScope.fountainContent(
         item(key = "chart") {
             DayChartCard(
                 title = stringResource(R.string.fountain_chart_title),
-                emptyText = stringResource(R.string.fountain_chart_empty),
+                emptyText = stringResource(
+                    if (page.drinkRecording == DrinkRecording.PhoneSync) {
+                        R.string.fountain_chart_empty_synced
+                    } else {
+                        R.string.fountain_chart_empty
+                    },
+                ),
                 description = R.plurals.fountain_chart_description,
                 untimed = UntimedWords(R.plurals.fountain_chart_untimed, R.string.fountain_chart_no_durations),
                 dots = page.drinks.map { DayDot(it.minuteOfDay, it.durationSec, it.petId) },
@@ -266,7 +273,7 @@ private fun LazyListScope.fountainContent(
             )
         }
     }
-    // A Bluetooth fountain records no drink: an empty list there would only say so twice.
+    // A fountain that keeps no drink (a W5): an empty list there would only say so twice.
     if (page.recordsDrinks || page.activity.isNotEmpty()) {
         item(key = "activity") {
             ActivityCard(page.activity, uiState.zone, { navigation.onOpenHistory(page.device.id) }, Modifier.gutter())

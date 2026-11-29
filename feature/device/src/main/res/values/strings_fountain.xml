@@ -43,6 +43,7 @@
     </plurals>
     <string name="fountain_chart_title">Drinks over the day</string>
     <string name="fountain_chart_empty">No drink yet today.</string>
+    <string name="fountain_chart_empty_synced">No drink read from the fountain today. A Bluetooth sync brings its latest drinks.</string>
     <plurals name="fountain_chart_description">
         <item quantity="one">Chart of %1$d drink today, by time and duration</item>
         <item quantity="other">Chart of %1$d drinks today, by time and duration</item>

@@ -42,6 +42,9 @@ import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.drinksync.DrinkSyncFailure
 import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
+import org.petkitlocal.core.domain.model.TimelineCategory
+import org.petkitlocal.core.testing.Household.at
+import org.petkitlocal.core.testing.Household.item
 import org.petkitlocal.core.ui.LiveCardTestTags
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.DeviceNavigation
@@ -194,6 +197,31 @@ class FountainScreenTest {
         compose.onNodeWithTag(ActivityTestTags.CARD).assertDoesNotExist()
 
         assertEquals(listOf("device:2004"), calls)
+    }
+
+    @Test
+    fun `a CTW3 with no drink synced points at the sync rather than saying it keeps none`() {
+        show(FountainFixtures.paused)
+
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.TODAY))
+        compose.onNodeWithContentDescription("Drinks, 0", substring = true).assertExists()
+        compose.onNodeWithText("This fountain does not report drinks", substring = true).assertDoesNotExist()
+        scrollTo("Drinks over the day")
+        compose.onNodeWithText("No drink read from the fountain today", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a CTW3 counts and charts the drinks the phone synced`() {
+        val synced = FountainFixtures.page(
+            FountainFixtures.ctw3,
+            today = listOf(item(50, 3003, at(9, 10), TimelineCategory.Drinking, duration = 13)),
+            yesterday = emptyList(),
+        )
+        show(FountainFixtures.paused.copy(page = synced))
+        compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(FountainTestTags.TODAY))
+        compose.onNodeWithContentDescription("Drinks, 1", substring = true).assertExists()
+        scrollTo("Drinks over the day")
+        compose.onNodeWithText("No drink read from the fountain today", substring = true).assertDoesNotExist()
     }
 
     @Test

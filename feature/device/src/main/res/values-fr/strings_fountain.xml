@@ -45,6 +45,7 @@
     </plurals>
     <string name="fountain_chart_title">Boissons de la journée</string>
     <string name="fountain_chart_empty">Aucune boisson aujourd\'hui.</string>
+    <string name="fountain_chart_empty_synced">Aucune boisson lue sur la fontaine aujourd\'hui. Une synchronisation Bluetooth rapporte ses derniers passages.</string>
     <plurals name="fountain_chart_description">
         <item quantity="one">Graphique de %1$d boisson aujourd\'hui, par heure et durée</item>
         <item quantity="many">Graphique de %1$d boissons aujourd\'hui, par heure et durée</item>
