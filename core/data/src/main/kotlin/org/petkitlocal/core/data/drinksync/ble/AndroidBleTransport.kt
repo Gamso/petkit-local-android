@@ -204,6 +204,10 @@ private class AndroidBleLink(private val context: Context, private val device: B
     private var gatt: BluetoothGatt? = null
     private var writeCharacteristic: BluetoothGattCharacteristic? = null
 
+    /** The characteristic listened on (`GattRolePicker`): `aaa2` unless the fountain says otherwise. */
+    @Volatile
+    private var notifyUuid: java.util.UUID = PetkitGatt.NOTIFY
+
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             Log.d(TAG, "connection state $newState, status $status")
@@ -235,17 +239,13 @@ private class AndroidBleLink(private val context: Context, private val device: B
             characteristic: BluetoothGattCharacteristic,
             value: ByteArray,
         ) {
-            if (characteristic.uuid == PetkitGatt.NOTIFY) notifications.trySend(value.copyOf())
+            if (characteristic.uuid == notifyUuid) notifications.trySend(value.copyOf())
         }
 
         @Deprecated("Called below Android 13 only")
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
-            if (characteristic.uuid ==
-                PetkitGatt.NOTIFY
-            ) {
-                characteristic.value?.let { notifications.trySend(it.copyOf()) }
-            }
+            if (characteristic.uuid == notifyUuid) characteristic.value?.let { notifications.trySend(it.copyOf()) }
         }
 
         override fun onCharacteristicWrite(
@@ -278,14 +278,24 @@ private class AndroidBleLink(private val context: Context, private val device: B
         if (start != GattStart.Started) throw lostException("service discovery did not start ($start)")
         val status = discovered.await()
         val service = gatt.getService(PetkitGatt.SERVICE)
-        val write = service?.getCharacteristic(PetkitGatt.WRITE)
-        val notify = service?.getCharacteristic(PetkitGatt.NOTIFY)
-        val found = write != null && notify != null
-        Log.d(TAG, "services: status $status, PetKit service ${service != null}, characteristics $found")
+        val characteristics = service?.characteristics.orEmpty()
+        characteristics.forEach { Log.d(TAG, "characteristic ${it.uuid}: properties 0x${it.properties.toString(HEX)}") }
+        val roles = GattRolePicker.pick(
+            characteristics.map { GattCharacteristicInfo(it.uuid, it.properties) },
+            PetkitGatt.WRITE,
+            PetkitGatt.NOTIFY,
+        )
+        val write = roles.write?.let { service?.getCharacteristic(it) }
+        val notify = roles.notify?.let { service?.getCharacteristic(it) }
+        Log.d(
+            TAG,
+            "services: status $status, PetKit service ${service != null}, write ${roles.write}, notify ${roles.notify}",
+        )
         if (status != BluetoothGatt.GATT_SUCCESS || write == null || notify == null) {
             throw lostException("no PetKit service")
         }
         writeCharacteristic = write
+        notifyUuid = notify.uuid
         return notify
     }
 
@@ -379,6 +389,7 @@ private class AndroidBleLink(private val context: Context, private val device: B
 
     private companion object {
         const val ATT_HEADER = 3
+        const val HEX = 16
         const val WRITE_TIMEOUT_MS = 5_000L
     }
 }
