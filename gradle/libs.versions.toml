@@ -3,6 +3,8 @@
 [versions]
 # SDK levels are read by the convention plugins (build-logic), not by Dependabot.
 compileSdk = "37"
+# Compose 1.13 (BOM 2026.11.01) needs 37.1 to compile against; targetSdk stays 37.
+compileSdkMinor = "1"
 targetSdk = "37"
 minSdk = "29"
 jvmTarget = "17"

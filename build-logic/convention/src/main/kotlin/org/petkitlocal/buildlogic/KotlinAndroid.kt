@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 internal fun Project.configureAndroidCommon(extension: CommonExtension) {
     extension.apply {
         compileSdk = libs.version("compileSdk").toInt()
+        compileSdkMinor = libs.version("compileSdkMinor").toInt()
         defaultConfig.minSdk = libs.version("minSdk").toInt()
         // Instrumented tests (src/androidTest) run on an emulator: Gradle Managed Devices in CI.
         defaultConfig.testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
