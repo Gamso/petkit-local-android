@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,9 +23,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.petkitlocal.core.designsystem.component.PkBackButton
@@ -41,7 +36,7 @@ import org.petkitlocal.core.domain.auth.ChangePasswordFailure
 import org.petkitlocal.core.domain.auth.ChangePasswordUseCase
 import org.petkitlocal.feature.auth.ErrorCard
 import org.petkitlocal.feature.auth.PasswordVisibilityButton
-import org.petkitlocal.feature.auth.PkTextField
+import org.petkitlocal.feature.auth.PkPasswordField
 import org.petkitlocal.feature.auth.R
 import org.petkitlocal.feature.auth.serverErrorMessage
 
@@ -157,24 +152,23 @@ private fun submitLabel(uiState: ChangePasswordUiState): String = when {
 @Composable
 private fun PasswordFields(uiState: ChangePasswordUiState, actions: ChangePasswordActions, submit: () -> Unit) {
     val failure = uiState.failure
-    val transformation = if (uiState.passwordsVisible) VisualTransformation.None else PasswordVisualTransformation()
     val eye: @Composable () -> Unit = { PasswordVisibilityButton(uiState.passwordsVisible, actions.onToggleVisibility) }
     PkCard(Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.s)) {
             val currentError = currentFieldError(failure)
-            PkTextField(
+            PkPasswordField(
                 value = uiState.current,
                 onValueChange = actions.onCurrentChange,
                 label = stringResource(R.string.auth_change_password_current),
                 supporting = currentError,
                 isError = currentError != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                visualTransformation = transformation,
+                visible = uiState.passwordsVisible,
+                imeAction = ImeAction.Next,
                 trailing = eye,
                 modifier = Modifier.testTag(ChangePasswordTestTags.CURRENT),
             )
             val newError = newFieldError(failure)
-            PkTextField(
+            PkPasswordField(
                 value = uiState.new,
                 onValueChange = actions.onNewChange,
                 label = stringResource(R.string.auth_change_password_new),
@@ -185,8 +179,8 @@ private fun PasswordFields(uiState: ChangePasswordUiState, actions: ChangePasswo
                         ChangePasswordUseCase.MIN_LENGTH,
                     ),
                 isError = newError != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
-                visualTransformation = transformation,
+                visible = uiState.passwordsVisible,
+                imeAction = ImeAction.Next,
                 trailing = eye,
                 modifier = Modifier.testTag(ChangePasswordTestTags.NEW),
             )
@@ -195,15 +189,15 @@ private fun PasswordFields(uiState: ChangePasswordUiState, actions: ChangePasswo
             } else {
                 null
             }
-            PkTextField(
+            PkPasswordField(
                 value = uiState.repeated,
                 onValueChange = actions.onRepeatedChange,
                 label = stringResource(R.string.auth_change_password_repeat),
                 supporting = repeatedError,
                 isError = repeatedError != null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                visualTransformation = transformation,
+                visible = uiState.passwordsVisible,
+                imeAction = ImeAction.Done,
+                onImeAction = submit,
                 trailing = eye,
                 modifier = Modifier.testTag(ChangePasswordTestTags.REPEAT),
             )
