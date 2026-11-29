@@ -110,15 +110,7 @@ fun PetkitNavHost(
                 onOpenSettings = { navController.navigateToSettings() },
             ),
         )
-        deviceScreen(
-            DeviceNavigation(
-                onBack = back,
-                onOpenSettings = { deviceId -> navController.navigateToDeviceSettings(deviceId) },
-                onOpenHistory = { deviceId -> navController.navigateToHistory(deviceId = deviceId) },
-                onOpenDevice = { deviceId -> navController.navigateToDevice(deviceId) },
-                onOpenClip = { clip -> navController.navigateToClip(clip) },
-            ),
-        )
+        deviceScreen(navController.deviceNavigation(back))
         deviceSettingsScreen(onBack = back)
         historyScreen(onBack = back)
         clipScreen(onBack = back)
@@ -157,6 +149,16 @@ fun PetkitNavHost(
         onTargetHandled()
     }
 }
+
+/** Where a device's page leads: its settings, its History (on a day, from a day card), another device, a clip. */
+private fun NavController.deviceNavigation(back: () -> Unit) = DeviceNavigation(
+    onBack = back,
+    onOpenSettings = { deviceId -> navigateToDeviceSettings(deviceId) },
+    onOpenHistory = { deviceId -> navigateToHistory(deviceId = deviceId) },
+    onOpenHistoryOn = { deviceId, day -> navigateToHistory(deviceId = deviceId, day = day) },
+    onOpenDevice = { deviceId -> navigateToDevice(deviceId) },
+    onOpenClip = { clip -> navigateToClip(clip) },
+)
 
 /**
  * The way back of every page (its back arrow, and any page that closes itself): one page back,

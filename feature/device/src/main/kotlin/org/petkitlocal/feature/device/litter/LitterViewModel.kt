@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,6 +25,7 @@ import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.Hotspot
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
+import org.petkitlocal.core.domain.devicepage.RefreshEarlierDaysUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
 import org.petkitlocal.core.domain.litter.LitterBoxPage
 import org.petkitlocal.core.domain.litter.ObserveLitterBoxUseCase
@@ -74,6 +76,7 @@ class LitterViewModel @Inject constructor(
     observeLitterBox: ObserveLitterBoxUseCase,
     observeLiveUpdates: ObserveLiveUpdatesUseCase,
     private val refreshPage: RefreshDevicePageUseCase,
+    private val refreshEarlierDays: RefreshEarlierDaysUseCase,
     runAction: RunDeviceActionUseCase,
     setEntityValue: SetEntityValueUseCase,
     private val today: TodayUseCase,
@@ -83,10 +86,13 @@ class LitterViewModel @Inject constructor(
 
     private val commands = DeviceCommandController(viewModelScope, deviceId, runAction, setEntityValue)
     private val day = MutableStateFlow(today())
+
+    /** The day picked on the day card's strip; null follows today, across midnight too. */
+    private val selected = MutableStateFlow<LocalDate?>(null)
     private val local = MutableStateFlow(LitterUiState(zone = clock.zone))
 
     val uiState: StateFlow<LitterUiState> = combine(
-        day.flatMapLatest { observeLitterBox(deviceId, it) },
+        combine(day, selected, ::Pair).flatMapLatest { (today, picked) -> observeLitterBox(deviceId, today, picked) },
         observeLiveUpdates(),
         commands.state,
         local,
@@ -105,7 +111,19 @@ class LitterViewModel @Inject constructor(
             day.value = today()
             val result = refreshPage(day.value)
             local.update { it.copy(refreshing = false, refreshError = (result as? Outcome.Failure)?.error) }
+            // The strip's earlier days, once the page is drawn: a request per day, which the page
+            // does not wait for; a failure there is the one the page's refresh already told.
+            if (result is Outcome.Success) refreshEarlierDays(day.value)
         }
+    }
+
+    /**
+     * A day of the day card's strip: the card shows it, from the cache. Today follows the clock
+     * again; the pet filter starts over, the pets of another day being others.
+     */
+    fun onSelectDay(date: LocalDate) {
+        selected.value = date.takeIf { it != day.value }
+        local.update { it.copy(petFilter = null) }
     }
 
     /**

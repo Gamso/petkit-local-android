@@ -106,11 +106,12 @@ internal fun DayChartCard(
 
 /**
  * What [DayChartCard] holds, for a card that shows the chart among other things: the feeder's
- * Today, say. Its [title] is a heading in [titleStyle].
+ * Today, say. Its [title] is a heading in [titleStyle]; without one, the card around it has its own
+ * (the day card's summary line).
  */
 @Composable
 internal fun DayChart(
-    title: String,
+    title: String?,
     emptyText: String,
     @PluralsRes description: Int,
     dots: List<DayDot>,
@@ -125,11 +126,11 @@ internal fun DayChart(
     titleStyle: TextStyle = PkTheme.typography.titleMedium,
 ) {
     Column(modifier.fillMaxWidth()) {
-        Text(title, style = titleStyle, modifier = Modifier.semantics { heading() })
+        title?.let { Text(it, style = titleStyle, modifier = Modifier.semantics { heading() }) }
         if (pets.isNotEmpty()) {
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs),
-                modifier = Modifier.padding(top = PkTheme.spacing.s),
+                modifier = Modifier.padding(top = if (title == null) 0.dp else PkTheme.spacing.s),
             ) {
                 item(key = "all") {
                     PkFilterChip(stringResource(R.string.litter_chart_all), petFilter == null, onClick = {

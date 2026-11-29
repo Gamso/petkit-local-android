@@ -55,13 +55,21 @@
     <string name="litter_visits">Visits</string>
     <string name="litter_average_visit">Average visit</string>
     <string name="litter_no_average">–</string>
-    <string name="litter_chart_title">Visits over the day</string>
     <string name="litter_chart_all">All</string>
     <string name="litter_chart_minutes">min</string>
     <string name="litter_chart_empty">No visit yet today.</string>
+    <string name="litter_chart_empty_day">No visit that day.</string>
     <plurals name="litter_chart_description">
-        <item quantity="one">Chart of %1$d visit today, by time and duration</item>
-        <item quantity="other">Chart of %1$d visits today, by time and duration</item>
+        <item quantity="one">Chart of %1$d visit, by time and duration</item>
+        <item quantity="other">Chart of %1$d visits, by time and duration</item>
     </plurals>
+    <!-- The day card (issue #126): a day's count, on its strip and in its summary line. -->
+    <plurals name="litter_day_visits">
+        <item quantity="one">%1$d visit</item>
+        <item quantity="other">%1$d visits</item>
+    </plurals>
+    <!-- %1$s is a weight (4.3 kg): the pets' average over the day's weighed visits. -->
+    <string name="litter_day_average_weight">avg. %1$s</string>
+    <string name="litter_day_average_weight_spoken">average weight %1$s</string>
     <string name="litter_hour">%1$d h</string>
 </resources>

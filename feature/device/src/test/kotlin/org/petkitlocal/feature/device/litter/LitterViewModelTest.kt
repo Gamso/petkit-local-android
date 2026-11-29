@@ -25,9 +25,11 @@ import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
+import org.petkitlocal.core.domain.devicepage.RefreshEarlierDaysUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
 import org.petkitlocal.core.domain.litter.ObserveLitterBoxUseCase
 import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.TimelineCategory
 import org.petkitlocal.core.domain.repository.CommandDelivery
 import org.petkitlocal.core.domain.repository.LiveUpdatesStatus
 import org.petkitlocal.core.testing.FakeDeviceCommandRepository
@@ -48,12 +50,7 @@ class LitterViewModelTest {
 
     private val devices = FakeDeviceRepository(listOf(LitterFixtures.pura))
     private val pets = FakePetRepository(Household.pets)
-    private val timeline = FakeTimelineRepository().apply {
-        days.value = mapOf(
-            Household.today to LitterFixtures.todayItems,
-            Household.today.minusDays(1) to LitterFixtures.yesterdayItems,
-        )
-    }
+    private val timeline = FakeTimelineRepository().apply { days.value = LitterFixtures.days() }
     private val live = FakeLiveUpdatesRepository()
     private val commands = FakeDeviceCommandRepository().apply { result = Outcome.Success(CommandDelivery.Queued) }
 
@@ -62,6 +59,7 @@ class LitterViewModelTest {
         ObserveLitterBoxUseCase(devices, pets, timeline, Household.clock),
         ObserveLiveUpdatesUseCase(live),
         RefreshDevicePageUseCase(devices, pets, timeline),
+        RefreshEarlierDaysUseCase(timeline),
         RunDeviceActionUseCase(commands),
         SetEntityValueUseCase(commands),
         TodayUseCase(Household.clock),
@@ -75,7 +73,7 @@ class LitterViewModelTest {
     private fun action(key: String) = LitterFixtures.actionsT4.first { it.key == key }
 
     @Test
-    fun `shows the cached box at once and refreshes it, today and yesterday, on opening`() = runTest(main.dispatcher) {
+    fun `shows the cached box at once and refreshes it, then the strip's earlier days`() = runTest(main.dispatcher) {
         val gate = CompletableDeferred<Unit>().also { devices.gate = it }
         val viewModel = viewModel()
         collect(viewModel)
@@ -90,11 +88,76 @@ class LitterViewModelTest {
         // Shown, so the live socket is kept open.
         assertEquals(1, live.collectors.value)
 
+        // The page's own days first; the strip's others only once the page has drawn.
+        assertEquals(setOf(Household.today, Household.today.minusDays(1)), timeline.refreshedDays.toSet())
+
         gate.complete(Unit)
         advanceUntilIdle()
         assertFalse(viewModel.uiState.value.refreshing)
+        assertEquals(
+            listOf(2L, 3L, 4L, 5L, 6L).map { Household.today.minusDays(it) },
+            timeline.refreshedDays.drop(2),
+        )
+    }
+
+    @Test
+    fun `a failed refresh does not go on to read the strip's earlier days`() = runTest(main.dispatcher) {
+        devices.refreshResult = Outcome.Failure(DomainError.Network("timeout"))
+        val viewModel = viewModel()
+        collect(viewModel)
+        advanceUntilIdle()
+
         assertEquals(setOf(Household.today, Household.today.minusDays(1)), timeline.refreshedDays.toSet())
     }
+
+    @Test
+    fun `the strip counts the box's visits on each of the last seven days, today selected`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            collect(viewModel)
+            advanceUntilIdle()
+
+            val page = viewModel.uiState.value.page!!
+            assertEquals((6L downTo 0L).map { Household.today.minusDays(it) }, page.week.map { it.date })
+            assertEquals(listOf(2, 7, 0, 3, 5, 2, 4), page.week.map { it.count })
+            assertEquals(Household.today, page.day.date)
+            assertEquals(4, page.day.stats.visits)
+
+            // A visit arriving live counts on today's bar.
+            val visit = Household.item(99, 1002, Household.at(9, 55), TimelineCategory.Toileting, pet = 1)
+            timeline.days.value += Household.today to listOf(visit) + LitterFixtures.todayItems
+            advanceUntilIdle()
+            assertEquals(5, viewModel.uiState.value.page!!.week.last().count)
+            assertEquals(listOf(99L, 16L, 14L), viewModel.uiState.value.page!!.day.latest.map { it.item.id })
+        }
+
+    @Test
+    fun `picking a day shows it from the cache, starts the pet filter over, and today follows the clock`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            collect(viewModel)
+            advanceUntilIdle()
+            viewModel.onPetFilter(2)
+
+            val earlier = Household.today.minusDays(5)
+            viewModel.onSelectDay(earlier)
+            advanceUntilIdle()
+            val page = viewModel.uiState.value.page!!
+            assertEquals(earlier, page.day.date)
+            assertEquals(7, page.day.stats.visits)
+            assertEquals((4 * 4300 + 3 * 6050) / 7, page.day.averageWeightG)
+            assertEquals(listOf(1056L, 1055L, 1054L), page.day.latest.map { it.item.id })
+            assertEquals(7, page.day.visits.size)
+            assertNull(viewModel.uiState.value.petFilter)
+            // The Today card stays on today.
+            assertEquals(4, page.today.visits)
+            // No request: the strip's days are read from the cache.
+            assertEquals(7, timeline.refreshedDays.size)
+
+            viewModel.onSelectDay(Household.today)
+            advanceUntilIdle()
+            assertEquals(Household.today, viewModel.uiState.value.page!!.day.date)
+        }
 
     @Test
     fun `the day's activity is one row per visit, its follow-ups under it, the pet's photo when it has one`() =
@@ -104,8 +167,9 @@ class LitterViewModelTest {
             collect(viewModel)
             advanceUntilIdle()
 
-            val activity = viewModel.uiState.value.page!!.activity
-            assertEquals(listOf(16L, 14L, 13L, 11L, 10L, 9L), activity.map { it.item.id })
+            // The day card lists the day's last three cards, newest first.
+            val activity = viewModel.uiState.value.page!!.day.latest
+            assertEquals(listOf(16L, 14L, 13L), activity.map { it.item.id })
             // The weight check and the mechanism's start are left out; the cleaning and spray stay.
             assertEquals(listOf(163L, 164L), activity[0].steps.map { it.id })
             assertEquals(listOf(false, true), activity[1].steps.map { it.failed })
@@ -114,9 +178,6 @@ class LitterViewModelTest {
                     ActivityAvatar.Pet("Mochi", LitterFixtures.pets[0].photoUrl, 0),
                     ActivityAvatar.Pet("Tigrou", null, 1),
                     null,
-                    null,
-                    ActivityAvatar.Pet("Tigrou", null, 1),
-                    ActivityAvatar.Unknown,
                 ),
                 activity.map { it.avatar },
             )

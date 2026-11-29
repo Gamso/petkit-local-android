@@ -64,22 +64,68 @@ class LitterRulesTest {
         item(0, 1002, at(22, 0, yesterday), TimelineCategory.Toileting, pet = 1, duration = 100),
     )
 
+    private val days = mapOf(today to todayItems, yesterday to yesterdayItems)
+
     @Test
     fun `the page counts this box's visits today and yesterday, and places them on the chart`() {
-        val page = LitterRules.page(box, listOf(pet(1), pet(2)), todayItems, yesterdayItems, paris)
+        val page = LitterRules.page(box, listOf(pet(1), pet(2)), days, today, today, paris)
 
         assertEquals(DeviceStatus.Busy(BusyActivity.Working("cleaning")), page.status)
         assertEquals(VisitStats(visits = 2, averageDurationSec = 90), page.today)
         assertEquals(VisitStats(visits = 1, averageDurationSec = 100), page.yesterday)
         assertEquals(
             listOf(Visit(2, 6 * 60 + 19, 60, 1), Visit(5, 9 * 60, 120, 2)),
-            page.visits,
+            page.day.visits,
         )
-        // Every card of this box, the cleaning and the pet seen included; not the other box's.
-        assertEquals(listOf(5L, 4L, 2L, 1L), page.activity.map { it.item.id })
+        // The last three cards of this box, the cleaning included; not the other box's.
+        assertEquals(listOf(5L, 4L, 2L), page.day.latest.map { it.item.id })
         assertEquals(listOf(1L, 2L), page.chartPets.map { it.id })
         assertEquals(1, page.colorIndexOf(2))
         assertNull(page.colorIndexOf(null))
+    }
+
+    @Test
+    fun `the strip counts this box's visits on each of the last seven days, oldest first`() {
+        val earlier = today.minusDays(4)
+        val page = LitterRules.page(
+            box,
+            emptyList(),
+            days + (earlier to listOf(item(7, 1002, at(8, 0, earlier), TimelineCategory.Toileting))),
+            today,
+            today,
+            paris,
+        )
+
+        assertEquals((6L downTo 0L).map { today.minusDays(it) }, page.week.map { it.date })
+        // Not the other box's visit, not the pet seen.
+        assertEquals(listOf(0, 0, 1, 0, 0, 1, 2), page.week.map { it.count })
+        assertEquals(today, page.day.date)
+    }
+
+    @Test
+    fun `the day card shows the picked day, and today once the strip no longer has it`() {
+        val earlier = today.minusDays(4)
+        val cards = listOf(
+            item(8, 1002, at(9, 0, earlier), TimelineCategory.Toileting, pet = 1).copy(weightG = 4000),
+            item(7, 1002, at(8, 0, earlier), TimelineCategory.Toileting, pet = 1).copy(weightG = 4501),
+            item(6, 1002, at(7, 0, earlier), TimelineCategory.Toileting, pet = 2),
+            item(5, 1002, at(6, 0, earlier), TimelineCategory.Cleaning).copy(weightG = 9000),
+        )
+        val picked = LitterRules.page(box, listOf(pet(1)), days + (earlier to cards), today, earlier, paris)
+
+        assertEquals(earlier, picked.day.date)
+        assertEquals(3, picked.day.stats.visits)
+        // The weighed visits only: neither the unweighed one nor a cleaning's weight.
+        assertEquals(4251, picked.day.averageWeightG)
+        assertEquals(listOf(8L, 7L, 6L), picked.day.latest.map { it.item.id })
+        assertEquals(listOf(6L, 7L, 8L), picked.day.visits.map { it.itemId })
+        assertEquals(listOf(1L), picked.chartPets.map { it.id })
+        // The Today card stays on today.
+        assertEquals(2, picked.today.visits)
+
+        val tooOld = LitterRules.page(box, emptyList(), days, today, today.minusDays(7), paris)
+        assertEquals(today, tooOld.day.date)
+        assertNull(LitterRules.page(box, emptyList(), emptyMap(), today, today, paris).day.averageWeightG)
     }
 
     @Test
@@ -109,7 +155,11 @@ class LitterRulesTest {
 
         val page = ObserveLitterBoxUseCase(devices, pets, timeline, clock)(1002, today).first()
         assertEquals(2, page?.today?.visits)
+        assertEquals(listOf(0, 0, 0, 0, 0, 1, 2), page?.week?.map { it.count })
         assertNull(ObserveLitterBoxUseCase(devices, pets, timeline, clock)(42, today).first())
+        val picked = ObserveLitterBoxUseCase(devices, pets, timeline, clock)(1002, today, yesterday).first()
+        assertEquals(yesterday, picked?.day?.date)
+        assertEquals(2, picked?.today?.visits)
 
         assertEquals(Outcome.Success(Unit), RefreshDevicePageUseCase(devices, pets, timeline)(today))
         assertEquals(setOf(today, yesterday), timeline.refreshed.toSet())

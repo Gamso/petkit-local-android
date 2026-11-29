@@ -1,6 +1,7 @@
 package org.petkitlocal.feature.device.litter
 
 import java.time.Instant
+import java.time.LocalDate
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.litter.LitterBoxPage
 import org.petkitlocal.core.domain.litter.LitterRules
@@ -142,6 +143,24 @@ object LitterFixtures {
         item(4, 1002, at(12, 0).minusSeconds(DAY), TimelineCategory.Toileting, pet = 2, duration = 140),
     )
 
+    /**
+     * The box's visits on the strip's earlier days (issue #126), two to six days ago: 5, 3, none,
+     * 7 and 2, so the strip's bars differ and one day is empty.
+     */
+    val earlierDays: Map<LocalDate, List<TimelineItem>> = listOf(5, 3, 0, 7, 2).withIndex().associate { (i, count) ->
+        val days = i + 2L
+        Household.today.minusDays(days) to (0 until count).map { visit ->
+            item(
+                1000 + days * 10 + visit,
+                1002,
+                Household.at(-days, 2 + visit * 3, 15),
+                TimelineCategory.Toileting,
+                pet = if (visit % 2 == 0) 1 else 2,
+                duration = 60 + visit * 20,
+            ).copy(weightG = if (visit % 2 == 0) 4300 else 6050)
+        }.reversed()
+    }
+
     /** The household, Mochi with a photo (drawn as a placeholder in screenshots), Tigrou without. */
     val pets = Household.pets.map {
         if (it.id ==
@@ -153,10 +172,25 @@ object LitterFixtures {
         }
     }
 
-    fun page(device: Device = pura, today: List<TimelineItem> = todayItems, puraAir: Device? = null): LitterBoxPage =
-        LitterRules.page(device, pets, today, yesterdayItems, Household.zone, puraAir)
+    /** The cached days of the strip, [today] being today's cards. */
+    fun days(today: List<TimelineItem> = todayItems): Map<LocalDate, List<TimelineItem>> =
+        earlierDays + mapOf(Household.today to today, Household.today.minusDays(1) to yesterdayItems)
+
+    fun page(
+        device: Device = pura,
+        today: List<TimelineItem> = todayItems,
+        puraAir: Device? = null,
+        selected: LocalDate = Household.today,
+    ): LitterBoxPage = LitterRules.page(device, pets, days(today), Household.today, selected, Household.zone, puraAir)
 
     val content = LitterUiState(page = page(), loaded = true, zone = Household.zone)
+
+    /** Five days ago picked on the strip: seven visits, their weights averaged, the last three listed. */
+    val earlierDay = LitterUiState(
+        page = page(selected = Household.today.minusDays(5)),
+        loaded = true,
+        zone = Household.zone,
+    )
 
     val trouble = LitterUiState(
         page = page(ultra, emptyList()),
