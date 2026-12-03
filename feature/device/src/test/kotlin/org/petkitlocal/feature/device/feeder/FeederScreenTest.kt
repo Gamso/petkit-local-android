@@ -1,11 +1,13 @@
 package org.petkitlocal.feature.device.feeder
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import java.time.DayOfWeek
 import java.util.Locale
 import kotlin.time.toKotlinInstant
@@ -26,6 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
+import org.petkitlocal.core.domain.model.Portions
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.ui.LiveCardTestTags
 import org.petkitlocal.core.ui.formatTimeOfDay
@@ -40,7 +44,7 @@ import org.petkitlocal.feature.device.litter.PageTestTags
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Compose UI test (Robolectric) of the stateless feeder page, its plan editor and its feed form. */
+/** Compose UI test (Robolectric) of the stateless feeder page, its weekly plan and its serve sheet. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h2400dp")
 class FeederScreenTest {
@@ -51,14 +55,12 @@ class FeederScreenTest {
 
     private val callbacks = FeederCallbacks(
         onRefresh = { calls += "refresh" },
-        onPortions = { hopper, n -> calls += "portions:$hopper:$n" },
-        onFeedNow = { calls += "feed" },
+        onServe = { calls += "serve:$it" },
+        onConfirmServe = { calls += "confirm-serve" },
         onPlanActive = { calls += "active:$it" },
         onEditPlan = { calls += "edit" },
         onPlanEdit = { calls += "plan:$it" },
         onSavePlan = { calls += "save" },
-        onAddFeed = { calls += "add" },
-        onSaveFeed = { calls += "save-feed" },
         onCancelFeed = { calls += "cancel:$it" },
         onDayFilter = { calls += "day:$it" },
         onPetFilter = { calls += "pet:$it" },
@@ -89,10 +91,11 @@ class FeederScreenTest {
         compose.onNodeWithContentDescription("Desiccant, 3 days, Needs attention").assertExists()
         compose.onNodeWithText("Today, 12:00", substring = true).assertExists()
         compose.onNodeWithText("Served today: 20 g · 1 meal").assertExists()
-        compose.onNodeWithText("Gives the feeder's own manual portion.").assertExists()
         compose.onNodeWithTag(FeederTestTags.FEED_NOW).performClick()
-        scrollTo("Edit the weekly plan")
-        compose.onNodeWithText("Served", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(FeederTestTags.FEED_LATER).performClick()
+        scrollTo("Weekly plan")
+        compose.onNodeWithText("Today · 3 meals · 4 portions").assertExists()
+        compose.onNodeWithContentDescription("1 portion, Served", substring = true).assertExists()
         compose.onNodeWithText("Active", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag(FeederTestTags.PLAN_ACTIVE).performClick()
         compose.onNodeWithTag(FeederTestTags.EDIT_PLAN).performClick()
@@ -101,7 +104,10 @@ class FeederScreenTest {
         compose.onNodeWithContentDescription("Cancel the feed of Tomorrow, 12:30", substring = true).performClick()
         compose.onNodeWithTag(FeederTestTags.ADD_ONE_OFF).performClick()
 
-        assertEquals(listOf("feed", "active:false", "edit", "cancel:d_1", "add"), calls)
+        assertEquals(
+            listOf("serve:false", "serve:true", "active:false", "edit", "cancel:d_1", "serve:true"),
+            calls,
+        )
     }
 
     @Test
@@ -245,17 +251,17 @@ class FeederScreenTest {
     }
 
     @Test
-    fun `a paused dual hopper says so, and feed now asks for a portion`() {
+    fun `a paused dual hopper says so, and its meals read their portions per hopper`() {
         show(FeederFixtures.dualPaused)
 
         compose.onNodeWithText("The plan is paused", substring = true).assertExists()
         compose.onNodeWithContentDescription("Hopper 2, Empty, Needs attention").assertExists()
-        compose.onNodeWithText("Choose at least one portion.").assertExists()
-        compose.onNodeWithContentDescription("Hopper 1: one portion more").performClick()
-        scrollTo("Edit the weekly plan")
-        compose.onAllNodesWithText("Paused", useUnmergedTree = true).assertCountEquals(2)
-
-        assertEquals(listOf("portions:0:1"), calls)
+        scrollTo("Weekly plan")
+        // The morning's meal came out; the evening's is held back by the pause.
+        compose.onAllNodesWithContentDescription("Hopper 1: 1 · Hopper 2: 1, Served", substring = true)
+            .assertCountEquals(1)
+        compose.onAllNodesWithContentDescription("Hopper 1: 0 · Hopper 2: 2, Paused", substring = true)
+            .assertCountEquals(1)
     }
 
     @Test
@@ -265,11 +271,13 @@ class FeederScreenTest {
         compose.onNode(hasText("Feed") and hasClickAction()).performClick()
         listOf("Plan", "Later", "History").forEach { label ->
             compose.onNodeWithTag(DeviceTestTags.SHEET_MORE).performClick()
-            compose.onNode(hasText(label) and hasClickAction()).performClick()
+            compose.onNode(
+                hasText(label) and hasClickAction() and hasAnyAncestor(hasTestTag(DeviceTestTags.ACTION_SHEET)),
+            ).performClick()
         }
 
-        // Feed goes to the ViewModel, which feeds now with the chosen portions.
-        assertEquals(listOf("action:feed", "edit", "add", "history:2001"), calls)
+        // Feed goes to the ViewModel, which feeds now with the feeder's own portions.
+        assertEquals(listOf("action:feed", "edit", "serve:true", "history:2001"), calls)
     }
 
     @Test
@@ -282,38 +290,148 @@ class FeederScreenTest {
         assertEquals(listOf("refresh"), calls)
     }
 
-    @Test
-    fun `the plan editor says what to fix where it is`() {
+    private fun editor(draft: PlanDraft) {
         compose.setContent {
             PkTheme {
-                PlanEditor(FeederFixtures.editor, saving = false, onEdit = {
-                    calls += "plan:$it"
-                }, onSave = {}, onClose = {})
+                PlanEditor(
+                    draft,
+                    DayOfWeek.SUNDAY,
+                    active = true,
+                    activeSending = false,
+                    saving = false,
+                    callbacks = PlanEditorCallbacks(
+                        onEdit = { calls += "plan:$it" },
+                        onSave = { calls += "save" },
+                        onActive = { calls += "active:$it" },
+                        onClose = { calls += "close" },
+                    ),
+                )
             }
         }
-
-        compose.onNodeWithText("Monday already has meals above.").assertExists()
-        compose.onNodeWithText("Two meals", substring = true).assertDoesNotExist()
-        compose.onAllNodesWithContentDescription("Monday")[2].performClick()
-
-        assertEquals(listOf("plan:${PlanEdit.ToggleDay(2, DayOfWeek.MONDAY)}"), calls)
     }
 
     @Test
-    fun `the feed form says what to fix and still lets the user try`() {
+    fun `the week lists each day with its meals, today marked, and opens one`() {
+        editor(FeederFixtures.week)
+
+        compose.onNodeWithText("Sunday · today").assertExists()
+        compose.onAllNodesWithText("1 meal · 2 portions").assertCountEquals(5)
+        compose.onAllNodesWithText("2 meals · 4 portions").assertCountEquals(2)
+        compose.onNodeWithTag(FeederTestTags.weekDay(DayOfWeek.TUESDAY)).performClick()
+        compose.onNodeWithText("Active").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(listOf("plan:${PlanEdit.OpenDay(DayOfWeek.TUESDAY)}", "active:false", "close"), calls)
+    }
+
+    @Test
+    fun `a day lists its meals, each opening its sheet, and saves`() {
+        editor(FeederFixtures.day)
+
+        compose.onNodeWithText("Saturday's plan").assertExists()
+        compose.onNodeWithContentDescription("Hopper 1: 1 · Hopper 2: 1. Edit it", substring = true).assertExists()
+        compose.onAllNodesWithContentDescription("Edit it", substring = true).assertCountEquals(3)
+        compose.onAllNodesWithContentDescription("Edit it", substring = true)[2].performClick()
+        compose.onNodeWithTag(FeederTestTags.ADD_MEAL).performClick()
+        compose.onNodeWithTag(FeederTestTags.SAVE_DAY).performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(
+            listOf(
+                "plan:${PlanEdit.EditMeal(2)}",
+                "plan:${PlanEdit.AddMeal}",
+                "plan:${PlanEdit.SaveDay}",
+                "plan:${PlanEdit.CloseDay()}",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `a meal's sheet says what to fix, and its wheels move by one for TalkBack`() {
+        compose.setContent { PkTheme { MealSheet(FeederFixtures.mealSheet, onEdit = { calls += "plan:$it" }) } }
+
+        compose.onNodeWithText("Choose at least one portion.").assertExists()
+        compose.onNodeWithTag(FeederTestTags.wheel("Hopper 1"))
+            .assert(hasStateDescription("0 portions"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+        compose.onNodeWithTag(FeederTestTags.MEAL_OK).performClick()
+        compose.onNodeWithTag(FeederTestTags.MEAL_DELETE).performClick()
+
+        assertEquals(
+            listOf(
+                "plan:${PlanEdit.MealPortions(1, 2)}",
+                "plan:${PlanEdit.ConfirmMeal}",
+                "plan:${PlanEdit.DeleteMeal()}",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `saving a day asks which other days take its meals`() {
+        val draft = FeederFixtures.applying
         compose.setContent {
             PkTheme {
-                FeedForm(FeederFixtures.feedForm, FeederFixtures.today, saving = false, onChange = {}, onSave = {
-                    calls +=
-                        "save-feed"
-                }, onDismiss = {})
+                ApplyDays(
+                    draft,
+                    draft.day!!,
+                    draft.day.applying!!,
+                    saving = false,
+                    callbacks = PlanEditorCallbacks(onEdit = { calls += "plan:$it" }, onSave = { calls += "save" }),
+                )
+            }
+        }
+
+        compose.onNodeWithTag(FeederTestTags.applyDay(DayOfWeek.SATURDAY)).assertDoesNotExist()
+        compose.onNodeWithTag(FeederTestTags.applyDay(DayOfWeek.MONDAY)).performClick()
+        compose.onNodeWithText("Apply to 2 more days").performClick()
+        compose.onNodeWithText("Saturday only").performClick()
+
+        assertEquals(
+            listOf("plan:${PlanEdit.ToggleApply(DayOfWeek.MONDAY)}", "save", "plan:${PlanEdit.ApplyToNone}", "save"),
+            calls,
+        )
+    }
+
+    @Test
+    fun `the serve sheet says what to fix and still lets the user try`() {
+        compose.setContent {
+            PkTheme {
+                ServeSheet(
+                    FeederFixtures.serveLater,
+                    FeederFixtures.hoppers,
+                    FeederFixtures.today,
+                    saving = false,
+                    onChange = { calls += "change:${it.later}:${it.portions}" },
+                    onConfirm = { calls += "confirm-serve" },
+                    onDismiss = {},
+                )
             }
         }
 
         compose.onNodeWithText("This time has passed: pick a later one.").assertExists()
         compose.onNodeWithText("Choose at least one portion.").assertExists()
-        compose.onNodeWithTag(FeederTestTags.SAVE).performClick()
+        compose.onNodeWithTag(FeederTestTags.wheel("Hopper 2"))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+        compose.onNodeWithText("Now").performClick()
+        compose.onNodeWithTag(FeederTestTags.SAVE).assert(hasText("Schedule")).performClick()
 
-        assertEquals(listOf("save-feed"), calls)
+        assertEquals(
+            listOf("change:true:${Portions.Dual(0, 3)}", "change:false:${Portions.Dual(0, 0)}", "confirm-serve"),
+            calls,
+        )
+    }
+
+    @Test
+    fun `serving now counts the portions on its button`() {
+        compose.setContent {
+            PkTheme {
+                ServeSheet(FeederFixtures.serveNow, FeederFixtures.hoppers, FeederFixtures.today, false, {}, {}, {})
+            }
+        }
+
+        compose.onNodeWithTag(FeederTestTags.SAVE).assert(hasText("Serve 3 portions"))
+        compose.onNodeWithText("Day").assertDoesNotExist()
     }
 }

@@ -11,7 +11,6 @@ import org.petkitlocal.core.domain.feeder.FeedProblem
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.domain.feeder.FeederPage
 import org.petkitlocal.core.domain.feeder.FeedingPlanRules
-import org.petkitlocal.core.domain.feeder.PlanProblem
 import org.petkitlocal.core.domain.model.DeferredFeedRequest
 import org.petkitlocal.core.domain.model.FeedingGroup
 import org.petkitlocal.core.domain.model.Meal
@@ -36,22 +35,14 @@ data class FeederUiState(
     val zone: ZoneId = ZoneId.systemDefault(),
     val today: LocalDate = LocalDate.now(zone),
     val openPart: DevicePart? = null,
-    /** Feed-now portions per hopper chosen on the page; null follows the feeder's own settings. */
-    val chosenPortions: List<Int>? = null,
-    /** Feed now was pressed with every hopper at zero. */
-    val nothingChosen: Boolean = false,
     val planDraft: PlanDraft? = null,
-    val feedDraft: FeedDraft? = null,
+    val serveDraft: ServeDraft? = null,
     /** The chip picked over the day's list. */
     val dayFilter: FeederDayFilter = FeederDayFilter.All,
     /** The pet the meals-eaten chart shows alone; null shows every pet. */
     val petFilter: Long? = null,
 ) : PageLoadState {
     val offline: Boolean get() = liveUnreachable || refreshError is DomainError.Network
-
-    /** The portions feed now gives per hopper (empty on a single hopper). */
-    val portions: List<Int>
-        get() = chosenPortions ?: page?.manualFeed?.hoppers?.map { it.portions }.orEmpty()
 
     val openHotspot: Hotspot? get() = page?.hotspots?.firstOrNull { it.part == openPart }
 
@@ -64,22 +55,69 @@ data class FeederUiState(
 }
 
 /**
- * The weekly plan being edited. Its [problems] are shown once a save was tried ([checked]); a
- * [refusal] is the server's own answer to the last save.
+ * The weekly plan being edited, day by day as PetKit's app does (issue #128): [week] holds every
+ * day's meals as last read or saved, [day] the day open, if any. Saving a day sends the whole
+ * week, folded back into the API's groups ([FeedingPlanRules.groups]).
  */
-data class PlanDraft(
-    val groups: List<FeedingGroup>,
-    val dual: Boolean,
-    val checked: Boolean = false,
-    val refusal: DomainError? = null,
-) {
-    val problems: List<PlanProblem> get() = FeedingPlanRules.problems(groups)
+data class PlanDraft(val week: Map<DayOfWeek, List<Meal>>, val dual: Boolean, val day: DayDraft? = null) {
+    constructor(groups: List<FeedingGroup>, dual: Boolean) : this(FeedingPlanRules.byDay(groups), dual)
 
-    val shownProblems: List<PlanProblem> get() = if (checked) problems else emptyList()
+    fun meals(day: DayOfWeek): List<Meal> = week[day].orEmpty()
+
+    /** The week once the open day's meals are given to it and to the days it is applied to. */
+    fun saved(): Map<DayOfWeek, List<Meal>> {
+        val open = day ?: return week
+        val to = open.applying.orEmpty() + open.day
+        return week + to.associateWith { target ->
+            // A day the meals are copied to takes them as new: their ids are the open day's.
+            if (target == open.day) open.meals else open.meals.map { it.copy(id = null) }
+        }
+    }
 }
 
-/** A one-off feed being added; like [PlanDraft], its problems show once it was submitted. */
-data class FeedDraft(
+/**
+ * One day's meals being edited: [meal] is the meal sheet open over it, [applying] the days chosen
+ * in "apply to other days" while that question is open, [discarding] the question asked when the
+ * day is left with changes, [full] that a meal was asked for past the day's 24, and [refusal]
+ * the server's answer to the last save.
+ */
+data class DayDraft(
+    val day: DayOfWeek,
+    val meals: List<Meal>,
+    val changed: Boolean = false,
+    val meal: MealDraft? = null,
+    val applying: Set<DayOfWeek>? = null,
+    val discarding: Boolean = false,
+    val full: Boolean = false,
+    val refusal: DomainError? = null,
+)
+
+/**
+ * The meal sheet: [index] is the meal's place in the day, null for a new one. Its [problem]
+ * shows once OK was pressed; [deleting] is the confirmation of its removal.
+ */
+data class MealDraft(
+    val index: Int?,
+    val id: String?,
+    val time: LocalTime,
+    val portions: Portions,
+    val problem: MealProblem? = null,
+    val deleting: Boolean = false,
+)
+
+/** Why a meal cannot be kept as it is. */
+enum class MealProblem {
+    NothingServed,
+    SameTime,
+}
+
+/**
+ * The serve sheet (issue #128): a meal now, or [later] at [date] and [time]. Its [portions] are
+ * per hopper on a Dual-Hopper; now, they are bounded by the hoppers' own settings. Its problems
+ * show once it was submitted; a [refusal] is the server's answer.
+ */
+data class ServeDraft(
+    val later: Boolean,
     val date: LocalDate,
     val time: LocalTime,
     val portions: Portions,
@@ -92,53 +130,133 @@ data class FeedDraft(
     val shownProblems: Set<FeedProblem> get() = if (checked) problems else emptySet()
 }
 
-/** One change to a [PlanDraft]; [group] and [meal] are indexes. */
+/** One change to a [PlanDraft]: opening a day, editing its meals, saving it to other days. */
 sealed interface PlanEdit {
-    data class ToggleDay(val group: Int, val day: DayOfWeek) : PlanEdit
+    data class OpenDay(val day: DayOfWeek) : PlanEdit
 
-    data class AddMeal(val group: Int) : PlanEdit
+    /** Back to the week: asks first when the day has changes, unless [force]d. */
+    data class CloseDay(val force: Boolean = false) : PlanEdit
 
-    data class RemoveMeal(val group: Int, val meal: Int) : PlanEdit
+    data object KeepEditing : PlanEdit
 
-    data class MealTime(val group: Int, val meal: Int, val time: LocalTime) : PlanEdit
+    data object AddMeal : PlanEdit
+
+    data class EditMeal(val index: Int) : PlanEdit
+
+    data class MealTime(val time: LocalTime) : PlanEdit
 
     /** [hopper] is 1 or 2 on a Dual-Hopper, ignored on a single one. */
-    data class MealPortions(val group: Int, val meal: Int, val hopper: Int, val portions: Int) : PlanEdit
+    data class MealPortions(val hopper: Int, val portions: Int) : PlanEdit
 
-    data object AddGroup : PlanEdit
+    /** OK on the meal sheet: kept in the day unless it has a problem, which it then shows. */
+    data object ConfirmMeal : PlanEdit
 
-    data class RemoveGroup(val group: Int) : PlanEdit
+    data object DismissMeal : PlanEdit
+
+    /** Asks to remove the meal open, or ([confirmed]) removes it. */
+    data class DeleteMeal(val confirmed: Boolean = false) : PlanEdit
+
+    data object CancelDelete : PlanEdit
+
+    /** Save on the day: asks which other days take its meals. */
+    data object SaveDay : PlanEdit
+
+    data class ToggleApply(val day: DayOfWeek) : PlanEdit
+
+    data object ApplyToAll : PlanEdit
+
+    /** "Tuesday only": no other day takes the meals. */
+    data object ApplyToNone : PlanEdit
+
+    data object DismissApply : PlanEdit
 }
 
-/** Applies [edit] to [draft]; an index that no longer exists changes nothing. */
+/** Applies [edit] to [draft]; an edit with nothing open to change changes nothing. */
+@Suppress("CyclomaticComplexMethod") // One branch per edit.
 internal fun PlanDraft.apply(edit: PlanEdit): PlanDraft {
-    fun group(index: Int, change: (FeedingGroup) -> FeedingGroup) =
-        copy(groups = groups.mapIndexed { i, group -> if (i == index) change(group) else group }, refusal = null)
+    fun day(change: (DayDraft) -> DayDraft?) = copy(day = day?.let(change))
 
-    fun meal(group: Int, index: Int, change: (Meal) -> Meal) =
-        group(group) { g -> g.copy(meals = g.meals.mapIndexed { i, meal -> if (i == index) change(meal) else meal }) }
+    fun meal(change: (MealDraft) -> MealDraft?) = day { it.copy(meal = it.meal?.let(change)) }
 
     return when (edit) {
-        is PlanEdit.ToggleDay -> group(edit.group) { g ->
-            g.copy(days = if (edit.day in g.days) g.days - edit.day else g.days + edit.day)
+        is PlanEdit.OpenDay -> copy(day = DayDraft(edit.day, meals(edit.day)))
+
+        is PlanEdit.CloseDay -> day { open -> if (open.changed && !edit.force) open.copy(discarding = true) else null }
+
+        PlanEdit.KeepEditing -> day { it.copy(discarding = false) }
+
+        PlanEdit.AddMeal -> day { open ->
+            if (open.meals.size >= FeedingPlanRules.MAX_MEALS) return@day open.copy(full = true)
+            val meal = FeedingPlanRules.newMeal(open.meals, dual)
+            open.copy(meal = MealDraft(null, null, meal.time, meal.portions))
         }
 
-        is PlanEdit.AddMeal -> group(edit.group) { g -> g.copy(meals = g.meals + FeedingPlanRules.newMeal(g, dual)) }
-
-        is PlanEdit.RemoveMeal -> group(edit.group) { g ->
-            g.copy(meals = g.meals.filterIndexed { i, _ -> i != edit.meal })
+        is PlanEdit.EditMeal -> day { open ->
+            open.meals.getOrNull(edit.index)?.let {
+                open.copy(meal = MealDraft(edit.index, it.id, it.time, it.portions))
+            }
+                ?: open
         }
 
-        is PlanEdit.MealTime -> meal(edit.group, edit.meal) { it.copy(time = edit.time) }
+        is PlanEdit.MealTime -> meal { it.copy(time = edit.time, problem = null) }
 
-        is PlanEdit.MealPortions -> meal(edit.group, edit.meal) {
-            it.copy(portions = it.portions.with(edit.hopper, edit.portions))
+        is PlanEdit.MealPortions -> meal {
+            it.copy(portions = it.portions.with(edit.hopper, edit.portions), problem = null)
         }
 
-        PlanEdit.AddGroup -> copy(groups = groups + FeedingPlanRules.newGroup(groups, dual), refusal = null)
+        PlanEdit.ConfirmMeal -> day { open -> open.confirm() }
 
-        is PlanEdit.RemoveGroup -> copy(groups = groups.filterIndexed { i, _ -> i != edit.group }, refusal = null)
+        PlanEdit.DismissMeal -> day { it.copy(meal = null) }
+
+        is PlanEdit.DeleteMeal -> day { open ->
+            val meal = open.meal ?: return@day open
+            when {
+                meal.index == null -> open.copy(meal = null)
+
+                !edit.confirmed -> open.copy(meal = meal.copy(deleting = true))
+
+                else -> open.copy(
+                    meals = open.meals.filterIndexed { i, _ -> i != meal.index },
+                    meal = null,
+                    changed = true,
+                    full = false,
+                    refusal = null,
+                )
+            }
+        }
+
+        PlanEdit.CancelDelete -> meal { it.copy(deleting = false) }
+
+        PlanEdit.SaveDay -> day { it.copy(applying = emptySet()) }
+
+        is PlanEdit.ToggleApply -> day { open ->
+            val chosen = open.applying ?: return@day open
+            open.copy(applying = if (edit.day in chosen) chosen - edit.day else chosen + edit.day)
+        }
+
+        PlanEdit.ApplyToAll -> day { open ->
+            open.applying?.let { open.copy(applying = DayOfWeek.entries.toSet() - open.day) } ?: open
+        }
+
+        PlanEdit.ApplyToNone -> day { open -> open.applying?.let { open.copy(applying = emptySet()) } ?: open }
+
+        PlanEdit.DismissApply -> day { it.copy(applying = null) }
     }
+}
+
+/** The meal sheet's OK: the meal in its place, the day kept in time order, or the sheet's problem. */
+private fun DayDraft.confirm(): DayDraft {
+    val meal = this.meal ?: return this
+    val others = meals.filterIndexed { i, _ -> i != meal.index }
+    val problem = when {
+        meal.portions.total == 0 -> MealProblem.NothingServed
+        others.any { it.time == meal.time } -> MealProblem.SameTime
+        else -> null
+    }
+    if (problem != null) return copy(meal = meal.copy(problem = problem))
+    val kept = Meal(meal.id, meal.time, meal.portions)
+    val all = if (meal.index == null) meals + kept else meals.mapIndexed { i, m -> if (i == meal.index) kept else m }
+    return copy(meals = all.sortedBy { it.time }, meal = null, changed = true, refusal = null)
 }
 
 /** [this] with [hopper]'s count (1 or 2; any for a single hopper) set to [count], within 0..255. */
@@ -148,4 +266,10 @@ internal fun Portions.with(hopper: Int, count: Int): Portions {
         is Portions.Single -> Portions.Single(bounded)
         is Portions.Dual -> if (hopper == 2) copy(hopper2 = bounded) else copy(hopper1 = bounded)
     }
+}
+
+/** [hopper]'s count (1 or 2); a single hopper's one count whichever is asked. */
+internal fun Portions.of(hopper: Int): Int = when (this) {
+    is Portions.Single -> amount
+    is Portions.Dual -> if (hopper == 2) hopper2 else hopper1
 }

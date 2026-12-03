@@ -24,9 +24,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
+import java.time.DayOfWeek
 import org.petkitlocal.core.designsystem.component.PkButton
 import org.petkitlocal.core.designsystem.component.PkButtonStyle
 import org.petkitlocal.core.designsystem.component.PkCard
@@ -35,13 +37,13 @@ import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.domain.feeder.FeederPage
 import org.petkitlocal.core.domain.feeder.MealState
+import org.petkitlocal.core.domain.model.Meal
 import org.petkitlocal.feature.device.R
 import org.petkitlocal.feature.device.litter.CardTitle
 
 /**
- * The next meal, what was served today, and feed now (SPEC.md §5.6): per hopper on a Dual-Hopper,
- * the feeder's own portion on a single one. Feed now is never greyed out for want of portions:
- * pressed with none, it says so under the counts.
+ * The next meal, what was served today, and the two ways to serve one (SPEC.md §5.6, issue #128):
+ * Serve and Later, which open the serve sheet, where the portions are chosen.
  */
 @Composable
 internal fun NextMealCard(
@@ -78,7 +80,7 @@ internal fun NextMealCard(
         }
         ServedToday(page)
         HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = PkTheme.spacing.s))
-        FeedNow(state, page, callbacks)
+        ServeButtons(state, callbacks)
     }
 }
 
@@ -98,46 +100,23 @@ private fun ServedToday(page: FeederPage) {
 }
 
 @Composable
-private fun FeedNow(state: FeederUiState, page: FeederPage, callbacks: FeederCallbacks) {
-    val hoppers = page.manualFeed.hoppers
-    if (hoppers.isEmpty()) {
-        Text(
-            stringResource(R.string.feeder_feed_now_single),
-            style = PkTheme.typography.bodyMedium,
-            color = PkTheme.colors.onSurfaceMuted,
+private fun ServeButtons(state: FeederUiState, callbacks: FeederCallbacks) {
+    Row(horizontalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs), modifier = Modifier.fillMaxWidth()) {
+        PkButton(
+            stringResource(R.string.feeder_serve),
+            onClick = { callbacks.onServe(false) },
+            icon = PkIcons.Feed,
+            enabled = !state.sending(FeederViewModel.FEED_KEY),
+            modifier = Modifier.weight(1f).testTag(FeederTestTags.FEED_NOW),
+        )
+        PkButton(
+            stringResource(R.string.feeder_serve_later),
+            onClick = { callbacks.onServe(true) },
+            style = PkButtonStyle.Secondary,
+            icon = PkIcons.Clock,
+            modifier = Modifier.weight(1f).testTag(FeederTestTags.FEED_LATER),
         )
     }
-    hoppers.forEachIndexed { index, hopper ->
-        val label = stringResource(R.string.feeder_hopper, hopper.hopper)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(label, style = PkTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            PortionStepper(
-                label = label,
-                value = state.portions.getOrElse(index) { hopper.portions },
-                min = hopper.min,
-                max = hopper.max,
-                onChange = { callbacks.onPortions(index, it) },
-            )
-        }
-    }
-    if (state.nothingChosen) {
-        Text(
-            stringResource(R.string.feeder_nothing_chosen),
-            style = PkTheme.typography.bodyMedium,
-            color = PkTheme.colors.warning,
-            modifier = Modifier.padding(top = PkTheme.spacing.xxs),
-        )
-    }
-    PkButton(
-        stringResource(R.string.feeder_feed_now),
-        onClick = callbacks.onFeedNow,
-        icon = PkIcons.Feed,
-        enabled = !state.sending(FeederViewModel.FEED_KEY),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = PkTheme.spacing.s)
-            .testTag(FeederTestTags.FEED_NOW),
-    )
 }
 
 /** Today's meals with their state, the active/paused switch, and the way to the weekly plan. */
@@ -174,21 +153,19 @@ internal fun PlanCard(
 
             else -> {
                 Text(
-                    stringResource(R.string.feeder_plan_today),
+                    stringResource(R.string.feeder_plan_today_summary, daySummary(page.today.map { it.meal })),
                     style = PkTheme.typography.labelLarge,
                     color = PkTheme.colors.onSurfaceMuted,
                     modifier = Modifier.padding(top = PkTheme.spacing.xs),
                 )
-                page.today.forEach { planned ->
-                    MealRow(clockText(planned.meal.time, locale()), portionsText(planned.meal.portions), planned.state)
-                }
+                page.today.forEach { planned -> MealRow(planned.meal, planned.state) }
             }
         }
         PkButton(
             stringResource(R.string.feeder_edit_plan),
             onClick = callbacks.onEditPlan,
             style = PkButtonStyle.Secondary,
-            icon = PkIcons.Edit,
+            icon = PkIcons.Calendar,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = PkTheme.spacing.s)
@@ -225,8 +202,10 @@ private fun ActiveSwitch(active: Boolean, pending: Boolean, onChange: (Boolean) 
 }
 
 @Composable
-private fun MealRow(time: String, portions: String, state: MealState) {
+private fun MealRow(meal: Meal, state: MealState) {
     val colors = PkTheme.colors
+    val time = clockText(meal.time, locale())
+    val spoken = "$time, ${portionsText(meal.portions)}, ${mealStateText(state)}"
     val (container, content) = when (state) {
         MealState.Served -> colors.accentContainer to colors.onAccentContainer
         MealState.Skipped, MealState.Paused -> colors.warningContainer to colors.onWarningContainer
@@ -237,11 +216,11 @@ private fun MealRow(time: String, portions: String, state: MealState) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = PkTheme.spacing.xs)
-            .semantics(mergeDescendants = true) {},
+            .clearAndSetSemantics { contentDescription = spoken },
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(time, style = PkTheme.typography.titleMedium)
-            Text(portions, style = PkTheme.typography.bodyMedium, color = colors.onSurfaceMuted)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Text(time, style = PkTheme.typography.titleMedium, modifier = Modifier.padding(end = PkTheme.spacing.s))
+            PortionPills(meal.portions)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -296,7 +275,7 @@ internal fun OneOffCard(
         }
         PkButton(
             stringResource(R.string.feeder_add_one_off),
-            onClick = callbacks.onAddFeed,
+            onClick = { callbacks.onServe(true) },
             style = PkButtonStyle.Secondary,
             icon = PkIcons.Add,
             modifier = Modifier
@@ -338,9 +317,16 @@ object FeederTestTags {
     const val PLAN_ACTIVE = "feeder:plan_active"
     const val EDIT_PLAN = "feeder:edit_plan"
     const val ADD_ONE_OFF = "feeder:add_one_off"
+    const val FEED_LATER = "feeder:feed_later"
     const val PLAN_EDITOR = "feeder:plan_editor"
-    const val FEED_FORM = "feeder:feed_form"
+    const val SERVE_SHEET = "feeder:serve_sheet"
     const val SAVE = "feeder:save"
+    const val SAVE_DAY = "feeder:save_day"
+    const val ADD_MEAL = "feeder:add_meal"
+    const val MEAL_SHEET = "feeder:meal_sheet"
+    const val MEAL_OK = "feeder:meal_ok"
+    const val MEAL_DELETE = "feeder:meal_delete"
+    const val APPLY_DAYS = "feeder:apply_days"
 
     /** The day's card, and its chips. */
     const val DAY = "feeder:day"
@@ -353,5 +339,12 @@ object FeederTestTags {
 
     fun oneOff(id: String): String = "feeder:one_off:$id"
 
-    fun stepper(label: String): String = "feeder:stepper:$label"
+    fun wheel(label: String): String = "feeder:wheel:$label"
+
+    fun weekDay(day: DayOfWeek): String = "feeder:week:${day.name.lowercase()}"
+
+    fun applyDay(day: DayOfWeek): String = "feeder:apply:${day.name.lowercase()}"
+
+    /** A meal of the day open, by its time as shown. */
+    fun meal(time: String): String = "feeder:meal:$time"
 }

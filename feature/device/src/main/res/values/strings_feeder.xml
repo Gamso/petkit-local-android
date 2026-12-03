@@ -24,24 +24,19 @@
         <item quantity="one">%1$d meal</item>
         <item quantity="other">%1$d meals</item>
     </plurals>
-    <string name="feeder_feed_now">Feed now</string>
     <string name="feeder_feed_now_single">Gives the feeder\'s own manual portion.</string>
     <string name="feeder_portions_label">Portions</string>
     <string name="feeder_hopper">Hopper %1$d</string>
     <string name="feeder_nothing_chosen">Choose at least one portion.</string>
-    <string name="feeder_less">%1$s: one portion less</string>
-    <string name="feeder_more">%1$s: one portion more</string>
-    <string name="feeder_stepper_value">%1$s: %2$d</string>
 
     <string name="feeder_plan">Feeding plan</string>
     <string name="feeder_plan_active">Active</string>
     <string name="feeder_plan_paused">Paused</string>
-    <string name="feeder_plan_today">Today</string>
     <string name="feeder_no_meal_today">No meal today.</string>
     <string name="feeder_plan_loading">Reading the plan…</string>
     <string name="feeder_plan_failed">The plan could not be read.</string>
     <string name="feeder_retry">Try again</string>
-    <string name="feeder_edit_plan">Edit the weekly plan</string>
+    <string name="feeder_edit_plan">Weekly plan</string>
     <string name="feeder_meal_served">Served</string>
     <string name="feeder_meal_skipped">Skipped</string>
     <string name="feeder_meal_upcoming">To come</string>
@@ -89,25 +84,61 @@
 
     <string name="feeder_editor_title">Weekly plan</string>
     <string name="feeder_editor_save">Save</string>
-    <string name="feeder_editor_close">Close without saving</string>
-    <string name="feeder_editor_days">Days</string>
     <string name="feeder_editor_add_meal">Add a meal</string>
-    <string name="feeder_editor_remove_meal">Remove the meal of %1$s</string>
-    <string name="feeder_editor_remove_group">Remove these days</string>
-    <string name="feeder_editor_add_group">Add other days</string>
     <string name="feeder_editor_meal_time">Meal time: %1$s. Change it</string>
-    <string name="feeder_editor_empty">No day has meals yet. Add some days.</string>
-    <string name="feeder_problem_no_days">Pick at least one day.</string>
-    <string name="feeder_problem_day_twice">%1$s already has meals above.</string>
-    <string name="feeder_problem_same_time">Two meals at %1$s.</string>
-    <string name="feeder_problem_nothing">This meal gives nothing: add a portion.</string>
     <string name="feeder_problem_too_many">At most 24 meals a day.</string>
 
-    <string name="feeder_feed_title">One-off feed</string>
     <string name="feeder_feed_day">Day</string>
     <string name="feeder_feed_time">Time</string>
-    <string name="feeder_feed_add">Add</string>
     <string name="feeder_problem_past">This time has passed: pick a later one.</string>
     <string name="feeder_ok">OK</string>
     <string name="feeder_cancel">Cancel</string>
+    <!-- The serve sheet (issue #128): a meal now or later, its portions on wheels. -->
+    <string name="feeder_serve">Serve</string>
+    <string name="feeder_serve_later">Later</string>
+    <string name="feeder_serve_title">Serve a meal</string>
+    <string name="feeder_serve_now">Now</string>
+    <string name="feeder_serve_schedule">Schedule</string>
+    <plurals name="feeder_serve_count">
+        <item quantity="one">Serve %1$d portion</item>
+        <item quantity="other">Serve %1$d portions</item>
+    </plurals>
+
+    <!-- The weekly plan, day by day (issue #128). -->
+    <string name="feeder_plan_today_summary">Today · %1$s</string>
+    <!-- A day of the week, marked as today: "Thursday · today". -->
+    <string name="feeder_week_today">%1$s · today</string>
+    <string name="feeder_week_no_meal">No meal</string>
+    <!-- The title of a day's plan; %1$s is the day as written in a sentence ("Tuesday", "mardi"). -->
+    <string name="feeder_day_plan">%1$s\'s plan</string>
+    <string name="feeder_day_empty">No meal on this day.</string>
+    <plurals name="feeder_tile_meals">
+        <item quantity="one">meal</item>
+        <item quantity="other">meals</item>
+    </plurals>
+    <plurals name="feeder_tile_portions">
+        <item quantity="one">portion</item>
+        <item quantity="other">portions</item>
+    </plurals>
+    <!-- A meal of the day, read by TalkBack: %1$s its time, %2$s its portions. -->
+    <string name="feeder_edit_meal">Meal at %1$s, %2$s. Edit it</string>
+    <string name="feeder_meal_title">Meal at %1$s</string>
+    <string name="feeder_meal_new">New meal</string>
+    <string name="feeder_meal_delete">Delete</string>
+    <string name="feeder_meal_delete_title">Delete this meal?</string>
+    <!-- %1$s is the meal's time, %2$s its day. -->
+    <string name="feeder_meal_delete_message">The meal at %1$s is removed from %2$s once you save the day.</string>
+    <string name="feeder_meal_same_time">There is already a meal at %1$s.</string>
+    <string name="feeder_discard_title">Leave without saving?</string>
+    <string name="feeder_discard_message">Your changes to %1$s\'s meals will be lost.</string>
+    <string name="feeder_discard_confirm">Leave</string>
+    <!-- %1$s is the day as written in a sentence. -->
+    <string name="feeder_apply_title">Save %1$s\'s plan</string>
+    <string name="feeder_apply_message">Also apply it to:</string>
+    <string name="feeder_apply_all">Select all</string>
+    <string name="feeder_apply_only">%1$s only</string>
+    <plurals name="feeder_apply_count">
+        <item quantity="one">Apply to %1$d more day</item>
+        <item quantity="other">Apply to %1$d more days</item>
+    </plurals>
 </resources>

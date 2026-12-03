@@ -165,12 +165,8 @@ object FeederFixtures {
 
     val single = state(page())
 
-    /** Paused, a hopper empty, offline banner, nothing chosen to feed. */
-    val dualPaused = state(page(dual, dualPlan, emptyList())).copy(
-        refreshError = DomainError.Network("timeout"),
-        chosenPortions = listOf(0, 0),
-        nothingChosen = true,
-    )
+    /** Paused, a hopper empty, offline banner. */
+    val dualPaused = state(page(dual, dualPlan, emptyList())).copy(refreshError = DomainError.Network("timeout"))
 
     val planUnread = state(page(solo, null, null))
 
@@ -187,10 +183,36 @@ object FeederFixtures {
     fun untimed(items: List<TimelineItem>): List<TimelineItem> =
         items.map { if (FeederDayRules.isEating(it)) it.copy(durationSec = null) else it }
 
-    val editor =
-        PlanDraft(dualPlan.groups + FeedingGroup(setOf(DayOfWeek.MONDAY), emptyList()), dual = true, checked = true)
+    /** The Dual-Hopper's week, in the plan's editor. */
+    val week = PlanDraft(dualPlan.groups, dual = true)
 
-    val feedForm = FeedDraft(
+    /** Saturday open, a meal added at 12:00. */
+    val day: PlanDraft = week
+        .apply(PlanEdit.OpenDay(DayOfWeek.SATURDAY))
+        .apply(PlanEdit.AddMeal)
+        .apply(PlanEdit.MealTime(LocalTime.of(12, 0)))
+        .apply(PlanEdit.ConfirmMeal)
+
+    /** Saturday's 18:00 meal open, emptied and OK pressed: it says so. */
+    val mealSheet: MealDraft = week
+        .apply(PlanEdit.OpenDay(DayOfWeek.SATURDAY))
+        .apply(PlanEdit.EditMeal(1))
+        .apply(PlanEdit.MealPortions(2, 0))
+        .apply(PlanEdit.ConfirmMeal)
+        .day!!.meal!!
+
+    /** Saving Saturday, Sunday and Wednesday chosen to take its meals. */
+    val applying: PlanDraft = day
+        .apply(PlanEdit.SaveDay)
+        .apply(PlanEdit.ToggleApply(DayOfWeek.SUNDAY))
+        .apply(PlanEdit.ToggleApply(DayOfWeek.WEDNESDAY))
+
+    /** Serving now on the Dual-Hopper: one portion from each hopper. */
+    val serveNow = ServeDraft(later = false, Household.today, LocalTime.of(10, 10), Portions.Dual(2, 1))
+
+    /** A feed for later at a time already past, giving nothing, Schedule pressed. */
+    val serveLater = ServeDraft(
+        later = true,
         date = Household.today,
         time = LocalTime.of(9, 0),
         portions = Portions.Dual(0, 0),
@@ -200,6 +222,8 @@ object FeederFixtures {
             org.petkitlocal.core.domain.feeder.FeedProblem.NothingServed,
         ),
     )
+
+    val hoppers = FeederRules.manualFeed(dual).hoppers
 
     val today: LocalDate = Household.today
 

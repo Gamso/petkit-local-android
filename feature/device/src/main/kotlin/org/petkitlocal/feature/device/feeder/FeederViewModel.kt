@@ -32,6 +32,7 @@ import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
 import org.petkitlocal.core.domain.feeder.FeedNow
+import org.petkitlocal.core.domain.feeder.FeedProblem
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.domain.feeder.FeederPage
 import org.petkitlocal.core.domain.feeder.FeederRules
@@ -119,11 +120,15 @@ class FeederViewModel @Inject constructor(
 
     /**
      * A button of the action sheet or of a hotspot's explanation (which it closes). `feed` is
-     * feed now, with the portions chosen on the page.
+     * feed now with the portions the feeder is set to give; the serve sheet chooses others.
      */
     fun onAction(action: DeviceAction) {
         local.update { it.copy(openPart = null) }
-        if (action.key == FEED_KEY) onFeedNow() else commands.onAction(action)
+        if (action.key == FEED_KEY) {
+            page()?.let { page -> feedNow(page, page.manualFeed.hoppers.map { it.portions }) }
+        } else {
+            commands.onAction(action)
+        }
     }
 
     fun onConfirmAction() = commands.onConfirm()
@@ -140,36 +145,50 @@ class FeederViewModel @Inject constructor(
     /** A pet of the meals-eaten chart's filter, or null for every pet. */
     fun onPetFilter(petId: Long?) = local.update { it.copy(petFilter = petId) }
 
-    /** A hopper's feed-now portions, within its setting's bounds. */
-    fun onPortions(hopperIndex: Int, portions: Int) {
-        val hoppers = page()?.manualFeed?.hoppers ?: return
-        val hopper = hoppers.getOrNull(hopperIndex) ?: return
-        local.update { state ->
-            val chosen = (state.chosenPortions ?: hoppers.map { it.portions }).toMutableList()
-            chosen[hopperIndex] = portions.coerceIn(hopper.min, hopper.max)
-            state.copy(chosenPortions = chosen, nothingChosen = false)
+    /**
+     * Opens the serve sheet, to serve now or [later]: one portion from each hopper (within its
+     * setting's bounds), and for later ten minutes from now, as PetKit's app proposes.
+     */
+    fun onServe(later: Boolean) {
+        val page = page() ?: return
+        val start = LocalDateTime.now(clock).plusMinutes(LATER_MINUTES).truncatedTo(ChronoUnit.MINUTES)
+        val portions = if (page.dualHopper) {
+            val hoppers = page.manualFeed.hoppers
+            fun first(n: Int) = hoppers.firstOrNull { it.hopper == n }?.let { 1.coerceIn(it.min, it.max) } ?: 1
+            Portions.Dual(first(1), first(2))
+        } else {
+            Portions.Single(1)
+        }
+        local.update {
+            it.copy(serveDraft = ServeDraft(later, start.toLocalDate(), start.toLocalTime(), portions), openPart = null)
         }
     }
 
-    /** Feeds now: the hopper settings that changed first, then the feed button (FeederRules.feedNow). */
-    fun onFeedNow() {
+    fun onServeDraft(draft: ServeDraft) = local.update { state ->
+        state.copy(serveDraft = draft.copy(problems = problems(draft), refusal = null))
+    }
+
+    fun onDismissServe() = local.update { it.copy(serveDraft = null) }
+
+    /** Serves now, or adds the feed for later, unless the sheet has something to fix, which it then shows. */
+    fun onConfirmServe() {
+        val draft = local.value.serveDraft ?: return
         val page = page() ?: return
-        if (FEED_KEY in commands.state.value.sending) return
-        val chosen = local.value.chosenPortions ?: page.manualFeed.hoppers.map { it.portions }
-        when (val plan = FeederRules.feedNow(page.manualFeed, chosen)) {
-            FeedNow.NothingChosen -> local.update { it.copy(nothingChosen = true) }
-
-            FeedNow.NoFeedAction -> Unit
-
-            is FeedNow.Steps -> viewModelScope.launch {
-                plan.settings.forEach { (hopper, count) ->
-                    val entity = page.device.entity(hopper.entityKey) ?: return@launch
-                    val written = commands.write(entity, EntityValue.Number(count.toDouble()), reportFailure = true)
-                    if (written is Outcome.Failure) return@launch
-                }
-                local.update { it.copy(chosenPortions = null) }
-                commands.onAction(plan.action)
-            }
+        val problems = problems(draft)
+        if (problems.isNotEmpty()) {
+            local.update { it.copy(serveDraft = draft.copy(checked = true, problems = problems)) }
+            return
+        }
+        if (draft.later) {
+            submit(
+                subject = FEED_ADDED,
+                write = { feeding.addDeferredFeed(deviceId, draft.request) },
+                onSaved = { local.update { it.copy(serveDraft = null) } },
+                onRefused = { error -> local.update { it.copy(serveDraft = it.serveDraft?.copy(refusal = error)) } },
+            )
+        } else {
+            local.update { it.copy(serveDraft = null) }
+            feedNow(page, page.manualFeed.hoppers.map { draft.portions.of(it.hopper).coerceIn(it.min, it.max) })
         }
     }
 
@@ -182,7 +201,7 @@ class FeederViewModel @Inject constructor(
         }
     }
 
-    /** Opens the weekly plan's editor, once the plan has been read. */
+    /** Opens the weekly plan, once it has been read. */
     fun onEditPlan() {
         val plan = page()?.plan
         if (plan == null) {
@@ -196,53 +215,27 @@ class FeederViewModel @Inject constructor(
 
     fun onDismissPlan() = local.update { it.copy(planDraft = null) }
 
-    /** Saves the plan being edited, unless it has something to fix, which it then shows. */
+    /**
+     * Saves the day open, and the days it is applied to: the whole week goes out, as groups. Saved,
+     * the editor is back on the week; refused, the day stays open with the server's reason.
+     */
     fun onSavePlan() {
         val draft = local.value.planDraft ?: return
-        if (draft.problems.isNotEmpty()) {
-            local.update { it.copy(planDraft = draft.copy(checked = true)) }
-            return
-        }
+        if (draft.day == null) return
+        val week = draft.saved()
         submit(
             subject = PLAN_SAVED,
-            write = { feeding.savePlan(deviceId, draft.groups) },
-            onSaved = { local.update { it.copy(planDraft = null) } },
-            onRefused = { error -> local.update { it.copy(planDraft = it.planDraft?.copy(refusal = error)) } },
-        )
-    }
-
-    /** Opens the one-off feed form: in an hour, on the quarter hour, one portion. */
-    fun onAddFeed() {
-        val page = page() ?: return
-        val inAnHour = LocalDateTime.now(clock).plusHours(1)
-        val start = inAnHour.truncatedTo(ChronoUnit.HOURS)
-            .plusMinutes(QUARTER * ((inAnHour.minute + QUARTER - 1) / QUARTER).toLong())
-        val portions = if (page.dualHopper) Portions.Dual(1, 0) else Portions.Single(1)
-        local.update {
-            it.copy(feedDraft = FeedDraft(start.toLocalDate(), start.toLocalTime(), portions), openPart = null)
-        }
-    }
-
-    fun onFeedDraft(draft: FeedDraft) = local.update { state ->
-        val checked = draft.copy(problems = FeedingPlanRules.feedProblems(draft.request, clock.instant(), clock.zone))
-        state.copy(feedDraft = checked.copy(refusal = null))
-    }
-
-    fun onDismissFeed() = local.update { it.copy(feedDraft = null) }
-
-    /** Adds the one-off feed being edited, unless it has something to fix, which it then shows. */
-    fun onSaveFeed() {
-        val draft = local.value.feedDraft ?: return
-        val problems = FeedingPlanRules.feedProblems(draft.request, clock.instant(), clock.zone)
-        if (problems.isNotEmpty()) {
-            local.update { it.copy(feedDraft = draft.copy(checked = true, problems = problems)) }
-            return
-        }
-        submit(
-            subject = FEED_ADDED,
-            write = { feeding.addDeferredFeed(deviceId, draft.request) },
-            onSaved = { local.update { it.copy(feedDraft = null) } },
-            onRefused = { error -> local.update { it.copy(feedDraft = it.feedDraft?.copy(refusal = error)) } },
+            write = { feeding.savePlan(deviceId, FeedingPlanRules.groups(week)) },
+            onSaved = { local.update { it.copy(planDraft = it.planDraft?.copy(week = week, day = null)) } },
+            onRefused = { error ->
+                local.update { state ->
+                    state.copy(
+                        planDraft = state.planDraft?.let { plan ->
+                            plan.copy(day = plan.day?.copy(applying = null, refusal = error))
+                        },
+                    )
+                }
+            },
         )
     }
 
@@ -259,6 +252,36 @@ class FeederViewModel @Inject constructor(
     }
 
     private fun page(): FeederPage? = uiState.value.page
+
+    /** Feeds now: the hopper settings that changed first, then the feed button (FeederRules.feedNow). */
+    private fun feedNow(page: FeederPage, chosen: List<Int>) {
+        if (FEED_KEY in commands.state.value.sending) return
+        when (val plan = FeederRules.feedNow(page.manualFeed, chosen)) {
+            FeedNow.NothingChosen, FeedNow.NoFeedAction -> Unit
+
+            is FeedNow.Steps -> viewModelScope.launch {
+                plan.settings.forEach { (hopper, count) ->
+                    val entity = page.device.entity(hopper.entityKey) ?: return@launch
+                    val written = commands.write(entity, EntityValue.Number(count.toDouble()), reportFailure = true)
+                    if (written is Outcome.Failure) return@launch
+                }
+                commands.onAction(plan.action)
+            }
+        }
+    }
+
+    /**
+     * What keeps the serve sheet from going out: for later, a time past or nothing served; now,
+     * nothing served from hoppers the app chooses for (a single hopper gives its own portion).
+     */
+    private fun problems(draft: ServeDraft): Set<FeedProblem> = when {
+        draft.later -> FeedingPlanRules.feedProblems(draft.request, clock.instant(), clock.zone)
+
+        page()?.manualFeed?.hoppers.orEmpty().isNotEmpty() && draft.portions.total == 0 ->
+            setOf(FeedProblem.NothingServed)
+
+        else -> emptySet()
+    }
 
     /** A write from a form: success closes it and says so in the banner; a refusal stays in the form. */
     private fun submit(
@@ -278,7 +301,9 @@ class FeederViewModel @Inject constructor(
 
     companion object {
         private const val STOP_TIMEOUT_MS = 5_000L
-        private const val QUARTER = 15
+
+        /** A feed for later is proposed this long from now. */
+        private const val LATER_MINUTES = 10L
 
         /** The stored schedule and its pause switch: a change re-reads the plan and the feeds. */
         private const val SCHEDULE_KEY = "feeding_schedule"

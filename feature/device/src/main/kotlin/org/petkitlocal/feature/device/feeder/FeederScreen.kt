@@ -45,17 +45,16 @@ import org.petkitlocal.feature.device.litter.missingPage
 data class FeederCallbacks(
     val onRefresh: () -> Unit = {},
     val onHotspot: (DevicePart?) -> Unit = {},
-    val onPortions: (hopperIndex: Int, portions: Int) -> Unit = { _, _ -> },
-    val onFeedNow: () -> Unit = {},
+    /** Opens the serve sheet, for now or for later. */
+    val onServe: (later: Boolean) -> Unit = {},
+    val onServeDraft: (ServeDraft) -> Unit = {},
+    val onConfirmServe: () -> Unit = {},
+    val onDismissServe: () -> Unit = {},
     val onPlanActive: (Boolean) -> Unit = {},
     val onEditPlan: () -> Unit = {},
     val onPlanEdit: (PlanEdit) -> Unit = {},
     val onSavePlan: () -> Unit = {},
     val onDismissPlan: () -> Unit = {},
-    val onAddFeed: () -> Unit = {},
-    val onFeedDraft: (FeedDraft) -> Unit = {},
-    val onSaveFeed: () -> Unit = {},
-    val onDismissFeed: () -> Unit = {},
     val onCancelFeed: (String) -> Unit = {},
     val onDayFilter: (FeederDayFilter) -> Unit = {},
     /** A pet of the meals-eaten chart's filter; null shows every pet. */
@@ -78,17 +77,15 @@ internal fun FeederRoute(navigation: DeviceNavigation, viewModel: FeederViewMode
                 clips.onRefresh()
             },
             onHotspot = viewModel::onHotspot,
-            onPortions = viewModel::onPortions,
-            onFeedNow = viewModel::onFeedNow,
+            onServe = viewModel::onServe,
+            onServeDraft = viewModel::onServeDraft,
+            onConfirmServe = viewModel::onConfirmServe,
+            onDismissServe = viewModel::onDismissServe,
             onPlanActive = viewModel::onPlanActive,
             onEditPlan = viewModel::onEditPlan,
             onPlanEdit = viewModel::onPlanEdit,
             onSavePlan = viewModel::onSavePlan,
             onDismissPlan = viewModel::onDismissPlan,
-            onAddFeed = viewModel::onAddFeed,
-            onFeedDraft = viewModel::onFeedDraft,
-            onSaveFeed = viewModel::onSaveFeed,
-            onDismissFeed = viewModel::onDismissFeed,
             onCancelFeed = viewModel::onCancelFeed,
             onDayFilter = viewModel::onDayFilter,
             onPetFilter = viewModel::onPetFilter,
@@ -104,11 +101,11 @@ internal fun FeederRoute(navigation: DeviceNavigation, viewModel: FeederViewMode
 
 /**
  * The feeder page (SPEC.md §5.6): header, a camera's live card, the hero with the food, bowl and
- * desiccant hotspots, the live status line, the next meal with feed now, today's plan with its pause switch and the
- * weekly plan's editor, the day's meals and what the camera saw (on a camera feeder, the pets'
- * meals eaten against yesterday, and their chart), the one-off feeds, a camera's recent clips,
- * and the action sheet every device screen shares: the feeder's buttons (feed is feed now), then
- * the plan, a one-off feed and History behind More.
+ * desiccant hotspots, the live status line, the next meal with Serve and Later (the serve sheet),
+ * today's plan with its pause switch and the way to the weekly plan, the day's meals and what the
+ * camera saw (on a camera feeder, the pets' meals eaten against yesterday, and their chart), the
+ * one-off feeds, a camera's recent clips, and the action sheet every device screen shares: the
+ * feeder's buttons (feed is feed now), then the plan, a one-off feed and History behind More.
  */
 @Composable
 internal fun FeederScreen(
@@ -226,7 +223,7 @@ private fun onSheetAction(
 ) {
     when (action.key) {
         SHEET_PLAN -> callbacks.onEditPlan()
-        SHEET_LATER -> callbacks.onAddFeed()
+        SHEET_LATER -> callbacks.onServe(true)
         SHEET_HISTORY -> deviceId?.let(navigation.onOpenHistory)
         else -> callbacks.commands.onAction(action)
     }
@@ -249,20 +246,27 @@ private fun FeederDialogs(uiState: FeederUiState, callbacks: FeederCallbacks) {
     uiState.planDraft?.let { draft ->
         PlanEditorDialog(
             draft = draft,
+            today = uiState.today.dayOfWeek,
+            active = uiState.page?.plan?.active,
+            activeSending = uiState.sending(FeederViewModel.PLAN_ACTIVE_KEY),
             saving = uiState.sending(FeederViewModel.PLAN_SAVE_KEY),
-            onEdit = callbacks.onPlanEdit,
-            onSave = callbacks.onSavePlan,
-            onClose = callbacks.onDismissPlan,
+            callbacks = PlanEditorCallbacks(
+                onEdit = callbacks.onPlanEdit,
+                onSave = callbacks.onSavePlan,
+                onActive = callbacks.onPlanActive,
+                onClose = callbacks.onDismissPlan,
+            ),
         )
     }
-    uiState.feedDraft?.let { draft ->
-        FeedFormDialog(
+    uiState.serveDraft?.let { draft ->
+        ServeSheetDialog(
             draft = draft,
+            hoppers = uiState.page?.manualFeed?.hoppers.orEmpty(),
             today = uiState.today,
             saving = uiState.sending(FeederViewModel.FEED_ADD_KEY),
-            onChange = callbacks.onFeedDraft,
-            onSave = callbacks.onSaveFeed,
-            onDismiss = callbacks.onDismissFeed,
+            onChange = callbacks.onServeDraft,
+            onConfirm = callbacks.onConfirmServe,
+            onDismiss = callbacks.onDismissServe,
         )
     }
 }
