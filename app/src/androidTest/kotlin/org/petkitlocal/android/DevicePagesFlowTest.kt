@@ -41,7 +41,7 @@ import org.petkitlocal.feature.home.HomeTestTags
 /**
  * The litter box and feeder pages end to end, against the mock server: sign in, open each device
  * from Home. A destructive action is confirmed before it is sent, its banner says it was queued
- * for the HTTP box, and the box reports the cycle over `/ws`; feed now is queued and the feeder
+ * for the HTTP box, and the box reports the cycle over `/ws`; serving now is queued and the feeder
  * reports feeding; a one-off feed is added and cancelled on the server; a meal served shows in
  * the feeder's day, counted, with what each hopper gave; a cat eating at the camera is counted
  * in the meals eaten.
@@ -89,14 +89,18 @@ class DevicePagesFlowTest {
         waitFor(hasText("Fresh Element Solo"))
         waitFor(hasTestTag(FeederTestTags.FEED_NOW) and isEnabled())
 
+        // Serve opens the serve sheet, which serves now with the feeder's own portion.
         compose.onNodeWithTag(FeederTestTags.FEED_NOW).tap()
+        waitFor(hasTestTag(FeederTestTags.SERVE_SHEET))
+        compose.onNodeWithTag(FeederTestTags.SAVE).performClick()
         waitFor(hasTestTag(DeviceTestTags.FEEDBACK) and hasText("Feed") and hasText("Queued", substring = true))
         waitFor(hasText("Feeding") and hasAnyAncestor(hasTestTag(DeviceTestTags.STATUS)))
 
         val list = compose.onNodeWithTag(PageTestTags.LIST)
         list.performScrollToNode(hasTestTag(FeederTestTags.ADD_ONE_OFF))
         compose.onNodeWithTag(FeederTestTags.ADD_ONE_OFF).tap()
-        waitFor(hasTestTag(FeederTestTags.FEED_FORM))
+        // The sheet opens on later, in ten minutes, one portion.
+        waitFor(hasTestTag(FeederTestTags.SERVE_SHEET))
         compose.onNodeWithTag(FeederTestTags.SAVE).performClick()
         waitFor(hasTestTag(DeviceTestTags.FEEDBACK) and hasText("One-off feed") and hasText("Queued", substring = true))
 
