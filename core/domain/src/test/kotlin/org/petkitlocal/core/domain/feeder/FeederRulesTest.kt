@@ -143,17 +143,42 @@ class FeederRulesTest {
     }
 
     @Test
-    fun `a new meal comes after the last one, a new group takes the free days`() {
+    fun `a new meal comes after the last one, or at eight on a day with none`() {
         assertEquals(LocalTime.of(23, 0), FeedingPlanRules.newMeal(everyDay, dual = false).time)
         assertEquals(
             Portions.Dual(1, 0),
             FeedingPlanRules.newMeal(FeedingGroup(emptySet(), emptyList()), dual = true).portions,
         )
-        val weekdays = FeedingGroup(DayOfWeek.entries.take(5).toSet(), emptyList())
-        assertEquals(
-            setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
-            FeedingPlanRules.newGroup(listOf(weekdays), false).days,
+        assertEquals(LocalTime.of(8, 0), FeedingPlanRules.newMeal(emptyList(), dual = false).time)
+    }
+
+    @Test
+    fun `a plan read day by day folds back into one group per set of days serving the same meals`() {
+        val weekdays = DayOfWeek.entries.take(5).toSet()
+        val groups = listOf(
+            FeedingGroup(weekdays, listOf(meal(18, 0, 1), meal(7, 0, 1))),
+            FeedingGroup(setOf(DayOfWeek.SATURDAY), listOf(meal(9, 0, 2))),
         )
+
+        val week = FeedingPlanRules.byDay(groups)
+        assertEquals(DayOfWeek.entries.toSet(), week.keys)
+        assertEquals(listOf(LocalTime.of(7, 0), LocalTime.of(18, 0)), week.getValue(DayOfWeek.MONDAY).map { it.time })
+        assertEquals(emptyList<Meal>(), week.getValue(DayOfWeek.SUNDAY))
+
+        // Tuesday changed alone, Saturday given Monday's meals under new ids: same times, same
+        // portions, so Saturday joins the weekdays' group and keeps Monday's ids.
+        val edited = week + mapOf(
+            DayOfWeek.TUESDAY to listOf(meal(8, 0, 3)),
+            DayOfWeek.SATURDAY to week.getValue(DayOfWeek.MONDAY).map { it.copy(id = null) },
+        )
+        assertEquals(
+            listOf(
+                FeedingGroup(weekdays - DayOfWeek.TUESDAY + DayOfWeek.SATURDAY, listOf(meal(7, 0, 1), meal(18, 0, 1))),
+                FeedingGroup(setOf(DayOfWeek.TUESDAY), listOf(meal(8, 0, 3))),
+            ),
+            FeedingPlanRules.groups(edited),
+        )
+        assertEquals(emptyList<FeedingGroup>(), FeedingPlanRules.groups(emptyMap()))
     }
 
     @Test
