@@ -42,9 +42,6 @@
     <string name="feeder_meal_upcoming">To come</string>
     <string name="feeder_meal_paused">Paused</string>
 
-    <string name="feeder_one_off">One-off feeds</string>
-    <string name="feeder_no_one_off">None planned.</string>
-    <string name="feeder_add_one_off">Add a one-off feed</string>
     <string name="feeder_cancel_feed">Cancel the feed of %1$s</string>
 
     <!-- The feeder's day: its meals and what its camera saw, behind counted chips ("All 5"). -->
@@ -141,4 +138,16 @@
         <item quantity="one">Apply to %1$d more day</item>
         <item quantity="other">Apply to %1$d more days</item>
     </plurals>
+    <string name="feeder_pending_feeds">Scheduled for later</string>
+    <string name="feeder_plan_fold">hide today\'s meals</string>
+    <string name="feeder_plan_unfold">show today\'s meals</string>
+    <string name="feeder_every_day">Every day</string>
+    <string name="feeder_every_day_plan">Every day\'s plan</string>
+    <string name="feeder_every_day_note">These meals are served every day of the week.</string>
+    <string name="feeder_week_differs">Differs from day to day</string>
+    <string name="feeder_replace_title">Same meals every day?</string>
+    <string name="feeder_replace_message">Each day\'s own meals are replaced by these.</string>
+    <string name="feeder_replace_confirm">Replace</string>
+    <string name="feeder_meal_delete_message_all">The meal at %1$s is removed from every day once you save.</string>
+    <string name="feeder_discard_message_all">Your changes to every day\'s meals will be lost.</string>
 </resources>

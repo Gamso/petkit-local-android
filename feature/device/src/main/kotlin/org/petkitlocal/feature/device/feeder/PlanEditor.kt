@@ -10,34 +10,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,8 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.DayOfWeek
@@ -57,15 +42,12 @@ import java.time.format.TextStyle
 import java.time.temporal.WeekFields
 import java.util.Locale
 import org.petkitlocal.core.designsystem.component.PkBackButton
-import org.petkitlocal.core.designsystem.component.PkButton
-import org.petkitlocal.core.designsystem.component.PkButtonStyle
 import org.petkitlocal.core.designsystem.component.PkCard
 import org.petkitlocal.core.designsystem.component.PkConfirmDialog
 import org.petkitlocal.core.designsystem.icon.PkIcons
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.model.Meal
 import org.petkitlocal.feature.device.R
-import org.petkitlocal.feature.device.common.errorText
 
 /** What the plan's editor can do besides editing its draft: save, pause, and close. */
 data class PlanEditorCallbacks(
@@ -127,7 +109,7 @@ internal fun PlanEditor(
             if (day == null) {
                 WeekView(draft, today, active, activeSending, callbacks)
             } else {
-                DayView(day, saving, callbacks)
+                DayView(day, draft.sameEveryDay, saving, callbacks)
             }
         }
     }
@@ -144,7 +126,11 @@ private fun PlanEditorOverlays(draft: PlanDraft, saving: Boolean, callbacks: Pla
         val time = clockText(day.meal.time, locale)
         PkConfirmDialog(
             title = stringResource(R.string.feeder_meal_delete_title),
-            message = stringResource(R.string.feeder_meal_delete_message, time, name),
+            message = if (day.allDays) {
+                stringResource(R.string.feeder_meal_delete_message_all, time)
+            } else {
+                stringResource(R.string.feeder_meal_delete_message, time, name)
+            },
             confirmLabel = stringResource(R.string.feeder_meal_delete),
             onConfirm = { callbacks.onEdit(PlanEdit.DeleteMeal(confirmed = true)) },
             onDismiss = { callbacks.onEdit(PlanEdit.CancelDelete) },
@@ -153,13 +139,30 @@ private fun PlanEditorOverlays(draft: PlanDraft, saving: Boolean, callbacks: Pla
     if (day.discarding) {
         PkConfirmDialog(
             title = stringResource(R.string.feeder_discard_title),
-            message = stringResource(R.string.feeder_discard_message, name),
+            message = if (day.allDays) {
+                stringResource(R.string.feeder_discard_message_all)
+            } else {
+                stringResource(R.string.feeder_discard_message, name)
+            },
             confirmLabel = stringResource(R.string.feeder_discard_confirm),
             onConfirm = { callbacks.onEdit(PlanEdit.CloseDay(force = true)) },
             onDismiss = { callbacks.onEdit(PlanEdit.KeepEditing) },
         )
     }
-    day.applying?.let { chosen ->
+    if (day.replacing) {
+        PkConfirmDialog(
+            title = stringResource(R.string.feeder_replace_title),
+            message = stringResource(R.string.feeder_replace_message),
+            confirmLabel = stringResource(R.string.feeder_replace_confirm),
+            onConfirm = {
+                callbacks.onEdit(PlanEdit.SaveDay)
+                callbacks.onSave()
+            },
+            onDismiss = { callbacks.onEdit(PlanEdit.KeepEditing) },
+        )
+    }
+    // Every day's meals go to all seven days at once: no question which.
+    day.applying?.takeIf { !day.allDays }?.let { chosen ->
         Dialog(onDismissRequest = { callbacks.onEdit(PlanEdit.DismissApply) }) {
             ApplyDays(draft, day, chosen, saving, callbacks)
         }
@@ -186,11 +189,30 @@ private fun ColumnScope.WeekView(
         ),
         modifier = Modifier.weight(1f),
     ) {
+        item(key = "all") {
+            PkCard(Modifier.fillMaxWidth()) {
+                DayRow(
+                    title = stringResource(R.string.feeder_every_day),
+                    summary = if (draft.sameEveryDay) {
+                        daySummary(draft.meals(today))
+                    } else {
+                        stringResource(R.string.feeder_week_differs)
+                    },
+                    tag = FeederTestTags.ALL_DAYS,
+                ) { callbacks.onEdit(PlanEdit.OpenAllDays(today)) }
+            }
+        }
         item(key = "days") {
             PkCard(Modifier.fillMaxWidth()) {
                 weekOf(locale).forEachIndexed { index, day ->
                     if (index > 0) HorizontalDivider(color = PkTheme.colors.outline)
-                    DayRow(day, draft.meals(day), isToday = day == today) { callbacks.onEdit(PlanEdit.OpenDay(day)) }
+                    val name = dayName(day, locale)
+                    DayRow(
+                        title = if (day == today) stringResource(R.string.feeder_week_today, name) else name,
+                        summary = daySummary(draft.meals(day)),
+                        tag = FeederTestTags.weekDay(day),
+                        accent = day == today,
+                    ) { callbacks.onEdit(PlanEdit.OpenDay(day)) }
                 }
             }
         }
@@ -204,12 +226,9 @@ private fun ColumnScope.WeekView(
     }
 }
 
+/** A row of the week: a day, or every day, with its meals in short; [accent] marks today. */
 @Composable
-private fun DayRow(day: DayOfWeek, meals: List<Meal>, isToday: Boolean, onOpen: () -> Unit) {
-    val locale = locale()
-    val name = dayName(day, locale)
-    val title = if (isToday) stringResource(R.string.feeder_week_today, name) else name
-    val summary = daySummary(meals)
+private fun DayRow(title: String, summary: String, tag: String, accent: Boolean = false, onOpen: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -217,13 +236,13 @@ private fun DayRow(day: DayOfWeek, meals: List<Meal>, isToday: Boolean, onOpen: 
             .clickable(role = Role.Button, onClick = onOpen)
             .semantics(mergeDescendants = true) {}
             .padding(vertical = PkTheme.spacing.s)
-            .testTag(FeederTestTags.weekDay(day)),
+            .testTag(tag),
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 title,
                 style = PkTheme.typography.titleMedium,
-                color = if (isToday) PkTheme.colors.accent else PkTheme.colors.onSurface,
+                color = if (accent) PkTheme.colors.accent else PkTheme.colors.onSurface,
             )
             Text(summary, style = PkTheme.typography.bodyMedium, color = PkTheme.colors.onSurfaceMuted)
         }
@@ -239,7 +258,8 @@ private fun ActiveRow(active: Boolean, pending: Boolean, onChange: (Boolean) -> 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = active, enabled = !pending, role = Role.Switch, onValueChange = onChange),
+            .toggleable(value = active, enabled = !pending, role = Role.Switch, onValueChange = onChange)
+            .testTag(FeederTestTags.PLAN_ACTIVE),
     ) {
         Column(Modifier.weight(1f)) {
             Text(stringResource(R.string.feeder_plan), style = PkTheme.typography.titleMedium)

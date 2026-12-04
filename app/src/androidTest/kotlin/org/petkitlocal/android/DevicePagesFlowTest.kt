@@ -97,8 +97,7 @@ class DevicePagesFlowTest {
         waitFor(hasText("Feeding") and hasAnyAncestor(hasTestTag(DeviceTestTags.STATUS)))
 
         val list = compose.onNodeWithTag(PageTestTags.LIST)
-        list.performScrollToNode(hasTestTag(FeederTestTags.ADD_ONE_OFF))
-        compose.onNodeWithTag(FeederTestTags.ADD_ONE_OFF).tap()
+        compose.onNodeWithTag(FeederTestTags.FEED_LATER).tap()
         // The sheet opens on later, in ten minutes, one portion.
         waitFor(hasTestTag(FeederTestTags.SERVE_SHEET))
         compose.onNodeWithTag(FeederTestTags.SAVE).performClick()
@@ -108,7 +107,8 @@ class DevicePagesFlowTest {
         list.performScrollToNode(cancel)
         compose.onNode(cancel).tap()
         waitFor(hasText("One-off feed cancelled"))
-        list.performScrollToNode(hasText("None planned."))
+        // With none left to come, the next meal card lists none.
+        compose.waitUntilDoesNotExist(hasText("Scheduled for later"), TIMEOUT_MS)
     }
 
     @Test

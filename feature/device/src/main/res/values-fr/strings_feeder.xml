@@ -43,9 +43,6 @@
     <string name="feeder_meal_upcoming">À venir</string>
     <string name="feeder_meal_paused">En pause</string>
 
-    <string name="feeder_one_off">Repas ponctuels</string>
-    <string name="feeder_no_one_off">Aucun de prévu.</string>
-    <string name="feeder_add_one_off">Ajouter un repas ponctuel</string>
     <string name="feeder_cancel_feed">Annuler le repas de %1$s</string>
 
     <string name="feeder_day_title">Aujourd\'hui</string>
@@ -139,4 +136,16 @@
         <item quantity="many">Appliquer à %1$d autres jours</item>
         <item quantity="other">Appliquer à %1$d autres jours</item>
     </plurals>
+    <string name="feeder_pending_feeds">Prévus plus tard</string>
+    <string name="feeder_plan_fold">masquer les repas du jour</string>
+    <string name="feeder_plan_unfold">afficher les repas du jour</string>
+    <string name="feeder_every_day">Tous les jours</string>
+    <string name="feeder_every_day_plan">Programme de tous les jours</string>
+    <string name="feeder_every_day_note">Ces repas sont servis chaque jour de la semaine.</string>
+    <string name="feeder_week_differs">Différent selon les jours</string>
+    <string name="feeder_replace_title">Mêmes repas tous les jours ?</string>
+    <string name="feeder_replace_message">Les repas propres à chaque jour sont remplacés par ceux-ci.</string>
+    <string name="feeder_replace_confirm">Remplacer</string>
+    <string name="feeder_meal_delete_message_all">Le repas de %1$s est retiré de tous les jours quand vous enregistrez.</string>
+    <string name="feeder_discard_message_all">Vos modifications des repas de tous les jours seront perdues.</string>
 </resources>

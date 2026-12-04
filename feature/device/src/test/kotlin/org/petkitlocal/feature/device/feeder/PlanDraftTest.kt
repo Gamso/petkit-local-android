@@ -125,5 +125,31 @@ class PlanDraftTest {
         assertNull(draft.apply(PlanEdit.DismissApply).day!!.applying)
     }
 
+    @Test
+    fun `every day opens with today's meals and saves them to all seven days, asking first when they differ`() {
+        assertFalse(week.sameEveryDay)
+        val open = week.edits(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY), PlanEdit.EditMeal(0), PlanEdit.MealPortions(1, 3))
+            .apply(PlanEdit.ConfirmMeal)
+        val day = open.day!!
+        assertTrue(day.allDays)
+        assertEquals(week.meals(DayOfWeek.SUNDAY).size, day.meals.size)
+
+        val asked = open.apply(PlanEdit.AskReplace)
+        assertTrue(asked.day!!.replacing)
+        assertFalse(asked.apply(PlanEdit.KeepEditing).day!!.replacing)
+
+        val saved = asked.apply(PlanEdit.SaveDay)
+        assertEquals(DayOfWeek.entries.toSet() - DayOfWeek.SUNDAY, saved.day!!.applying)
+        val after = PlanDraft(saved.saved(), dual = true)
+        assertTrue(after.sameEveryDay)
+        assertEquals(
+            day.meals.map { it.time to it.portions },
+            after.meals(DayOfWeek.WEDNESDAY).map {
+                it.time to
+                    it.portions
+            },
+        )
+    }
+
     private fun DayDraft.id(index: Int): String? = meals[index].id
 }

@@ -101,11 +101,12 @@ internal fun FeederRoute(navigation: DeviceNavigation, viewModel: FeederViewMode
 
 /**
  * The feeder page (SPEC.md §5.6): header, a camera's live card, the hero with the food, bowl and
- * desiccant hotspots, the live status line, the next meal with Serve and Later (the serve sheet),
- * today's plan with its pause switch and the way to the weekly plan, the day's meals and what the
- * camera saw (on a camera feeder, the pets' meals eaten against yesterday, and their chart), the
- * one-off feeds, a camera's recent clips, and the action sheet every device screen shares: the
- * feeder's buttons (feed is feed now), then the plan, a one-off feed and History behind More.
+ * desiccant hotspots, the live status line, the next meal with Serve and Later (the serve sheet)
+ * and the one-off feeds still to come, today's plan, which folds, with the way to the weekly
+ * plan, the day's meals and what the camera saw (on a camera feeder, the pets' meals eaten
+ * against yesterday, and their chart), a camera's recent clips, and the action sheet every device
+ * screen shares: the feeder's buttons (feed is feed now), then the plan, a one-off feed and
+ * History behind More.
  */
 @Composable
 internal fun FeederScreen(
@@ -201,7 +202,6 @@ private fun LazyListScope.feederContent(
             onPetFilter = callbacks.onPetFilter,
         )
     }
-    item(key = "later") { OneOffCard(uiState, page, callbacks, Modifier.gutter()) }
 }
 
 /**

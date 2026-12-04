@@ -1,22 +1,23 @@
 package org.petkitlocal.feature.device.feeder
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +44,8 @@ import org.petkitlocal.feature.device.litter.CardTitle
 
 /**
  * The next meal, what was served today, and the two ways to serve one (SPEC.md §5.6, issue #128):
- * Serve and Later, which open the serve sheet, where the portions are chosen.
+ * Serve and Later, which open the serve sheet, where the portions are chosen. Below them, only
+ * when there are some, the one-off feeds still to come, each with its cancel button.
  */
 @Composable
 internal fun NextMealCard(
@@ -81,6 +83,32 @@ internal fun NextMealCard(
         ServedToday(page)
         HorizontalDivider(color = colors.outline, modifier = Modifier.padding(vertical = PkTheme.spacing.s))
         ServeButtons(state, callbacks)
+        PendingFeeds(state, page, callbacks)
+    }
+}
+
+/** The one-off feeds still to come, soonest first; nothing at all when there are none. */
+@Composable
+private fun PendingFeeds(state: FeederUiState, page: FeederPage, callbacks: FeederCallbacks) {
+    val feeds = page.deferredFeeds.orEmpty()
+    if (feeds.isEmpty()) return
+    HorizontalDivider(color = PkTheme.colors.outline, modifier = Modifier.padding(top = PkTheme.spacing.s))
+    Text(
+        stringResource(R.string.feeder_pending_feeds),
+        style = PkTheme.typography.labelLarge,
+        color = PkTheme.colors.onSurfaceMuted,
+        modifier = Modifier.padding(top = PkTheme.spacing.s),
+    )
+    feeds.forEach { feed ->
+        val time = feed.fireAt?.let { whenText(it, state.today, state.zone) } ?: "–"
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().testTag(FeederTestTags.oneOff(feed.id)),
+        ) {
+            Text(time, style = PkTheme.typography.titleMedium, modifier = Modifier.padding(end = PkTheme.spacing.s))
+            PortionPills(feed.portions, Modifier.weight(1f))
+            CancelButton(stringResource(R.string.feeder_cancel_feed, time)) { callbacks.onCancelFeed(feed.id) }
+        }
     }
 }
 
@@ -119,7 +147,11 @@ private fun ServeButtons(state: FeederUiState, callbacks: FeederCallbacks) {
     }
 }
 
-/** Today's meals with their state, the active/paused switch, and the way to the weekly plan. */
+/**
+ * Today's meals with their state and the way to the weekly plan, under a header that says whether
+ * the plan is active or paused and unfolds them (the pause itself is in the weekly plan). The
+ * card opens folded, keeping today's summary, and stays as it was left while the app runs.
+ */
 @Composable
 internal fun PlanCard(
     state: FeederUiState,
@@ -128,15 +160,9 @@ internal fun PlanCard(
     modifier: Modifier = Modifier,
 ) {
     val plan = page.plan
+    var open by rememberSaveable { mutableStateOf(false) }
     PkCard(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CardTitle(stringResource(R.string.feeder_plan), Modifier.weight(1f))
-            if (plan !=
-                null
-            ) {
-                ActiveSwitch(plan.active, state.sending(FeederViewModel.PLAN_ACTIVE_KEY), callbacks.onPlanActive)
-            }
-        }
+        PlanHeader(plan?.active, open) { open = !open }
         when {
             plan == null && state.refreshing -> Muted(stringResource(R.string.feeder_plan_loading))
 
@@ -158,45 +184,53 @@ internal fun PlanCard(
                     color = PkTheme.colors.onSurfaceMuted,
                     modifier = Modifier.padding(top = PkTheme.spacing.xs),
                 )
-                page.today.forEach { planned -> MealRow(planned.meal, planned.state) }
+                if (open) page.today.forEach { planned -> MealRow(planned.meal, planned.state) }
             }
         }
-        PkButton(
-            stringResource(R.string.feeder_edit_plan),
-            onClick = callbacks.onEditPlan,
-            style = PkButtonStyle.Secondary,
-            icon = PkIcons.Calendar,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = PkTheme.spacing.s)
-                .testTag(FeederTestTags.EDIT_PLAN),
-        )
+        if (open) {
+            PkButton(
+                stringResource(R.string.feeder_edit_plan),
+                onClick = callbacks.onEditPlan,
+                style = PkButtonStyle.Secondary,
+                icon = PkIcons.Calendar,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = PkTheme.spacing.s)
+                    .testTag(FeederTestTags.EDIT_PLAN),
+            )
+        }
     }
 }
 
-/** The plan's switch, with its state in words: "Active" or "Paused". */
+/** The plan card's title, "Active" or "Paused" in words, and the chevron that folds the card. */
 @Composable
-private fun ActiveSwitch(active: Boolean, pending: Boolean, onChange: (Boolean) -> Unit) {
+private fun PlanHeader(active: Boolean?, open: Boolean, onToggle: () -> Unit) {
     val colors = PkTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .fillMaxWidth()
             .clip(PkTheme.shapes.chip)
-            .toggleable(value = active, enabled = !pending, role = Role.Switch, onValueChange = onChange)
-            .padding(start = PkTheme.spacing.s)
-            .testTag(FeederTestTags.PLAN_ACTIVE),
+            .clickable(
+                onClickLabel = stringResource(if (open) R.string.feeder_plan_fold else R.string.feeder_plan_unfold),
+                role = Role.Button,
+                onClick = onToggle,
+            )
+            .testTag(FeederTestTags.PLAN_TOGGLE),
     ) {
-        Text(
-            stringResource(if (active) R.string.feeder_plan_active else R.string.feeder_plan_paused),
-            style = PkTheme.typography.labelLarge,
-            color = if (active) colors.accent else colors.warning,
-        )
-        Switch(
-            checked = active,
-            onCheckedChange = null,
-            enabled = !pending,
-            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
-            modifier = Modifier.padding(start = PkTheme.spacing.xs),
+        CardTitle(stringResource(R.string.feeder_plan), Modifier.weight(1f))
+        if (active != null) {
+            Text(
+                stringResource(if (active) R.string.feeder_plan_active else R.string.feeder_plan_paused),
+                style = PkTheme.typography.labelLarge,
+                color = if (active) colors.accent else colors.warning,
+            )
+        }
+        Icon(
+            if (open) PkIcons.ExpandLess else PkIcons.ExpandMore,
+            contentDescription = null,
+            tint = colors.onSurfaceMuted,
+            modifier = Modifier.padding(start = PkTheme.spacing.xs).size(PkTheme.spacing.minTouchTarget / 2),
         )
     }
 }
@@ -242,50 +276,6 @@ private fun MealRow(meal: Meal, state: MealState) {
     }
 }
 
-/** Pending one-off feeds, each with its cancel button, and the way to add one. */
-@Composable
-internal fun OneOffCard(
-    state: FeederUiState,
-    page: FeederPage,
-    callbacks: FeederCallbacks,
-    modifier: Modifier = Modifier,
-) {
-    PkCard(modifier.fillMaxWidth()) {
-        CardTitle(stringResource(R.string.feeder_one_off))
-        val feeds = page.deferredFeeds.orEmpty()
-        if (feeds.isEmpty()) Muted(stringResource(R.string.feeder_no_one_off))
-        Column(verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.xxs)) {
-            feeds.forEach { feed ->
-                val time = feed.fireAt?.let { whenText(it, state.today, state.zone) } ?: "–"
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().testTag(FeederTestTags.oneOff(feed.id)),
-                ) {
-                    Column(Modifier.weight(1f).padding(top = PkTheme.spacing.xs)) {
-                        Text(time, style = PkTheme.typography.titleMedium)
-                        Text(
-                            portionsText(feed.portions),
-                            style = PkTheme.typography.bodyMedium,
-                            color = PkTheme.colors.onSurfaceMuted,
-                        )
-                    }
-                    CancelButton(stringResource(R.string.feeder_cancel_feed, time)) { callbacks.onCancelFeed(feed.id) }
-                }
-            }
-        }
-        PkButton(
-            stringResource(R.string.feeder_add_one_off),
-            onClick = { callbacks.onServe(true) },
-            style = PkButtonStyle.Secondary,
-            icon = PkIcons.Add,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = PkTheme.spacing.s)
-                .testTag(FeederTestTags.ADD_ONE_OFF),
-        )
-    }
-}
-
 @Composable
 private fun CancelButton(description: String, onClick: () -> Unit) {
     Surface(
@@ -315,8 +305,9 @@ private fun Muted(text: String) {
 object FeederTestTags {
     const val FEED_NOW = "feeder:feed_now"
     const val PLAN_ACTIVE = "feeder:plan_active"
+    const val PLAN_TOGGLE = "feeder:plan_toggle"
+    const val ALL_DAYS = "feeder:all_days"
     const val EDIT_PLAN = "feeder:edit_plan"
-    const val ADD_ONE_OFF = "feeder:add_one_off"
     const val FEED_LATER = "feeder:feed_later"
     const val PLAN_EDITOR = "feeder:plan_editor"
     const val SERVE_SHEET = "feeder:serve_sheet"

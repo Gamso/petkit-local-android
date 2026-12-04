@@ -252,6 +252,21 @@ class FeederViewModelTest {
         }
 
     @Test
+    fun `every day's meals go out as one group of all seven days`() = runTest(main.dispatcher) {
+        val viewModel = open(2001)
+
+        viewModel.onEditPlan()
+        advanceUntilIdle()
+        listOf(PlanEdit.OpenAllDays(DayOfWeek.MONDAY), PlanEdit.SaveDay).forEach(viewModel::onPlanEdit)
+        viewModel.onSavePlan()
+        advanceUntilIdle()
+
+        val sent = feeding.saved.single()
+        assertEquals(listOf(DayOfWeek.entries.toSet()), sent.map { it.days })
+        assertTrue(viewModel.uiState.value.planDraft!!.sameEveryDay)
+    }
+
+    @Test
     fun `a day the server refuses stays open with its reason`() = runTest(main.dispatcher) {
         feeding.writeResult =
             Outcome.Failure(DomainError.Validation(null, "invalid_schedule", "not a valid feeding schedule"))

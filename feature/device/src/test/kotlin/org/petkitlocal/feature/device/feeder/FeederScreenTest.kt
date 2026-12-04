@@ -93,21 +93,23 @@ class FeederScreenTest {
         compose.onNodeWithText("Served today: 20 g · 1 meal").assertExists()
         compose.onNodeWithTag(FeederTestTags.FEED_NOW).performClick()
         compose.onNodeWithTag(FeederTestTags.FEED_LATER).performClick()
-        scrollTo("Weekly plan")
-        compose.onNodeWithText("Today · 3 meals · 4 portions").assertExists()
-        compose.onNodeWithContentDescription("1 portion, Served", substring = true).assertExists()
-        compose.onNodeWithText("Active", useUnmergedTree = true).assertExists()
-        compose.onNodeWithTag(FeederTestTags.PLAN_ACTIVE).performClick()
-        compose.onNodeWithTag(FeederTestTags.EDIT_PLAN).performClick()
-        scrollTo("Add a one-off feed")
+        // The one-off feed still to come, under the buttons that add one.
+        compose.onNodeWithText("Scheduled for later").assertExists()
         compose.onNodeWithText("Tomorrow, 12:30", substring = true).assertExists()
         compose.onNodeWithContentDescription("Cancel the feed of Tomorrow, 12:30", substring = true).performClick()
-        compose.onNodeWithTag(FeederTestTags.ADD_ONE_OFF).performClick()
+        // The plan opens folded on today's total, says it is active with no switch on the page,
+        // and its header unfolds today's meals and the way to the weekly plan.
+        scrollTo("Today · 3 meals · 4 portions")
+        compose.onNodeWithText("Active", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(FeederTestTags.PLAN_ACTIVE).assertDoesNotExist()
+        compose.onNodeWithContentDescription("1 portion, Served", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag(FeederTestTags.EDIT_PLAN).assertDoesNotExist()
+        compose.onNodeWithTag(FeederTestTags.PLAN_TOGGLE).performClick()
+        scrollTo("Weekly plan")
+        compose.onNodeWithContentDescription("1 portion, Served", substring = true).assertExists()
+        compose.onNodeWithTag(FeederTestTags.EDIT_PLAN).performClick()
 
-        assertEquals(
-            listOf("serve:false", "serve:true", "active:false", "edit", "cancel:d_1", "serve:true"),
-            calls,
-        )
+        assertEquals(listOf("serve:false", "serve:true", "cancel:d_1", "edit"), calls)
     }
 
     @Test
@@ -256,6 +258,8 @@ class FeederScreenTest {
 
         compose.onNodeWithText("The plan is paused", substring = true).assertExists()
         compose.onNodeWithContentDescription("Hopper 2, Empty, Needs attention").assertExists()
+        scrollTo("Paused")
+        compose.onNodeWithTag(FeederTestTags.PLAN_TOGGLE).performClick()
         scrollTo("Weekly plan")
         // The morning's meal came out; the evening's is held back by the pause.
         compose.onAllNodesWithContentDescription("Hopper 1: 1 · Hopper 2: 1, Served", substring = true)
@@ -317,11 +321,60 @@ class FeederScreenTest {
         compose.onNodeWithText("Sunday · today").assertExists()
         compose.onAllNodesWithText("1 meal · 2 portions").assertCountEquals(5)
         compose.onAllNodesWithText("2 meals · 4 portions").assertCountEquals(2)
+        compose.onNodeWithText("Differs from day to day").assertExists()
         compose.onNodeWithTag(FeederTestTags.weekDay(DayOfWeek.TUESDAY)).performClick()
-        compose.onNodeWithText("Active").performClick()
+        compose.onNodeWithTag(FeederTestTags.ALL_DAYS).performClick()
+        compose.onNodeWithTag(FeederTestTags.PLAN_ACTIVE).performClick()
         compose.onNodeWithContentDescription("Back").performClick()
 
-        assertEquals(listOf("plan:${PlanEdit.OpenDay(DayOfWeek.TUESDAY)}", "active:false", "close"), calls)
+        assertEquals(
+            listOf(
+                "plan:${PlanEdit.OpenDay(DayOfWeek.TUESDAY)}",
+                "plan:${PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)}",
+                "active:false",
+                "close",
+            ),
+            calls,
+        )
+    }
+
+    @Test
+    fun `every day's meals save to all seven days at once, asking first when the days differ`() {
+        val same = FeederFixtures.week.let { week ->
+            week.copy(week = DayOfWeek.entries.associateWith { week.meals(DayOfWeek.SUNDAY) })
+        }
+        editor(same.apply(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)))
+        compose.onNodeWithText("Every day's plan").assertExists()
+        compose.onNodeWithText("These meals are served every day of the week.").assertExists()
+        compose.onNodeWithTag(FeederTestTags.SAVE_DAY).performClick()
+        assertEquals(listOf("plan:${PlanEdit.SaveDay}", "save"), calls)
+    }
+
+    @Test
+    fun `every day's meals over days that differ ask before replacing them`() {
+        editor(FeederFixtures.week.apply(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)))
+        compose.onNodeWithTag(FeederTestTags.SAVE_DAY).performClick()
+        assertEquals(listOf("plan:${PlanEdit.AskReplace}"), calls)
+    }
+
+    @Test
+    fun `every day's meals over days that differ are saved once replacing them is confirmed`() {
+        val asking = FeederFixtures.week.apply(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)).apply(PlanEdit.AskReplace)
+        compose.setContent {
+            PkTheme {
+                PlanEditorDialog(
+                    asking,
+                    DayOfWeek.SUNDAY,
+                    active = true,
+                    activeSending = false,
+                    saving = false,
+                    callbacks = PlanEditorCallbacks(onEdit = { calls += "plan:$it" }, onSave = { calls += "save" }),
+                )
+            }
+        }
+        compose.onNodeWithText("Same meals every day?").assertExists()
+        compose.onNodeWithText("Replace").performClick()
+        assertEquals(listOf("plan:${PlanEdit.SaveDay}", "save"), calls)
     }
 
     @Test

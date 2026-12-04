@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.DayOfWeek
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
@@ -63,6 +64,9 @@ class FeederScreenshotTest(private val variant: ScreenshotVariant) {
 
     @Test
     fun day() = editor("feeder_plan_day", FeederFixtures.day)
+
+    @Test
+    fun everyDay() = editor("feeder_plan_every_day", FeederFixtures.week.apply(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)))
 
     @Test
     fun mealSheet() = sheet("feeder_meal_sheet") { MealSheet(FeederFixtures.mealSheet, onEdit = {}) }

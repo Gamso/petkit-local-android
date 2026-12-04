@@ -64,6 +64,10 @@ data class PlanDraft(val week: Map<DayOfWeek, List<Meal>>, val dual: Boolean, va
 
     fun meals(day: DayOfWeek): List<Meal> = week[day].orEmpty()
 
+    /** Whether every day serves the same meals, at the same times and portions. */
+    val sameEveryDay: Boolean
+        get() = DayOfWeek.entries.map { day -> meals(day).map { it.time to it.portions } }.distinct().size == 1
+
     /** The week once the open day's meals are given to it and to the days it is applied to. */
     fun saved(): Map<DayOfWeek, List<Meal>> {
         val open = day ?: return week
@@ -79,7 +83,8 @@ data class PlanDraft(val week: Map<DayOfWeek, List<Meal>>, val dual: Boolean, va
  * One day's meals being edited: [meal] is the meal sheet open over it, [applying] the days chosen
  * in "apply to other days" while that question is open, [discarding] the question asked when the
  * day is left with changes, [full] that a meal was asked for past the day's 24, and [refusal]
- * the server's answer to the last save.
+ * the server's answer to the last save. With [allDays], the meals are every day's: opened from
+ * [day]'s, saved to all seven, after [replacing] asked to replace days that differ.
  */
 data class DayDraft(
     val day: DayOfWeek,
@@ -90,6 +95,8 @@ data class DayDraft(
     val discarding: Boolean = false,
     val full: Boolean = false,
     val refusal: DomainError? = null,
+    val allDays: Boolean = false,
+    val replacing: Boolean = false,
 )
 
 /**
@@ -134,6 +141,9 @@ data class ServeDraft(
 sealed interface PlanEdit {
     data class OpenDay(val day: DayOfWeek) : PlanEdit
 
+    /** "Every day": the meals of [today], to be saved to all seven days. */
+    data class OpenAllDays(val today: DayOfWeek) : PlanEdit
+
     /** Back to the week: asks first when the day has changes, unless [force]d. */
     data class CloseDay(val force: Boolean = false) : PlanEdit
 
@@ -158,8 +168,11 @@ sealed interface PlanEdit {
 
     data object CancelDelete : PlanEdit
 
-    /** Save on the day: asks which other days take its meals. */
+    /** Save on the day: asks which other days take its meals; every day's go to all seven. */
     data object SaveDay : PlanEdit
+
+    /** Save on every day's meals while the days differ: asks before replacing them. */
+    data object AskReplace : PlanEdit
 
     data class ToggleApply(val day: DayOfWeek) : PlanEdit
 
@@ -181,9 +194,11 @@ internal fun PlanDraft.apply(edit: PlanEdit): PlanDraft {
     return when (edit) {
         is PlanEdit.OpenDay -> copy(day = DayDraft(edit.day, meals(edit.day)))
 
+        is PlanEdit.OpenAllDays -> copy(day = DayDraft(edit.today, meals(edit.today), allDays = true))
+
         is PlanEdit.CloseDay -> day { open -> if (open.changed && !edit.force) open.copy(discarding = true) else null }
 
-        PlanEdit.KeepEditing -> day { it.copy(discarding = false) }
+        PlanEdit.KeepEditing -> day { it.copy(discarding = false, replacing = false) }
 
         PlanEdit.AddMeal -> day { open ->
             if (open.meals.size >= FeedingPlanRules.MAX_MEALS) return@day open.copy(full = true)
@@ -227,7 +242,15 @@ internal fun PlanDraft.apply(edit: PlanEdit): PlanDraft {
 
         PlanEdit.CancelDelete -> meal { it.copy(deleting = false) }
 
-        PlanEdit.SaveDay -> day { it.copy(applying = emptySet()) }
+        PlanEdit.SaveDay -> day { open ->
+            if (open.allDays) {
+                open.copy(applying = DayOfWeek.entries.toSet() - open.day, replacing = false)
+            } else {
+                open.copy(applying = emptySet())
+            }
+        }
+
+        PlanEdit.AskReplace -> day { it.copy(replacing = true) }
 
         is PlanEdit.ToggleApply -> day { open ->
             val chosen = open.applying ?: return@day open
