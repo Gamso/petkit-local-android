@@ -150,9 +150,20 @@ screen).
 
 ### 6 · Feeder
 - Header and hero as for the litter box (hotspots: food level, desiccant, hoppers on dual feeders).
-- Next meal card with a **feed now** control (portions; per hopper on dual feeders).
-- **Feeding plan**: today's meals with their state (served, skipped, upcoming), an active/paused
-  switch, edit sheet for the weekly plan.
+- Next meal card with **Serve** and **Later**, which open the serve sheet (issue #128): now or
+  later (day and time, ten minutes from now by default), one portion wheel per hopper (one on a
+  single hopper; none for a single hopper's own manual portion, now). Under the buttons, only
+  when there are some, the one-off feeds still to come, each with its cancel button.
+- **Feeding plan**: today's meals with their state (served, skipped, upcoming) and their portions
+  per hopper ("01 ×2 · 02 ×1"), the day's total, and the weekly plan. The card's header says
+  "Active" or "Paused" in words (no switch on the page) and unfolds the meals; it opens folded,
+  on the day's total, and stays as it was left while the app runs. The weekly plan is
+  edited day by day as PetKit's app does: "Every day" (its meals in short, or "differs from day to
+  day"), then the week (one row per day with its meals in short) and the plan's active/paused
+  switch; a day's meals (each opening a sheet with its time, its wheels and Delete), and on saving
+  a day the other days to apply it to. Every day's meals open from today's and are saved to all
+  seven days at once, after a confirmation when the days differ. The app folds the days back into
+  the API's groups.
 - **Today**: the day's meals, newest first, as the activity card lists them, and the pets the
   camera saw; a meal that failed in the error colour with its reason. Chips with counts: all,
   meals, and "at the camera" on a camera feeder only. A meal says what it put out, as its
@@ -165,7 +176,6 @@ screen).
   the pet's colour, with the pet filter. Meals eaten with no duration keep their count, lose the
   average and lie on the chart's axis, as a fountain's drinks do. A feeder without a camera cannot
   see who eats, and shows none of it.
-- One-off feeds ("later"): list, add, cancel.
 - Bottom action sheet: feed, plan, later, history.
 
 ### 7 · Live video (camera models only)

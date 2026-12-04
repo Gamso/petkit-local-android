@@ -6,11 +6,13 @@ package org.petkitlocal.feature.device.feeder
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import java.time.DayOfWeek
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
@@ -25,9 +27,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The feeder page in light/dark x EN/FR, the busiest state (the dual hopper, paused, offline,
- * asking for a portion) also at 130 %: a single hopper with its plan and a one-off feed, the dual
- * one, the weekly plan's editor with its problems, and the one-off feed form.
+ * The feeder page in light/dark x EN/FR, the busiest state (the dual hopper, paused, offline)
+ * also at 130 %: a single hopper with its plan and a one-off feed, the dual one; the weekly plan's
+ * week and day, a meal's sheet with its problem, "apply to other days", and the serve sheet now
+ * and for later (issue #128).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,26 +60,58 @@ class FeederScreenshotTest(private val variant: ScreenshotVariant) {
     }
 
     @Test
-    fun editor() {
+    fun week() = editor("feeder_plan_week", FeederFixtures.week)
+
+    @Test
+    fun day() = editor("feeder_plan_day", FeederFixtures.day)
+
+    @Test
+    fun everyDay() = editor("feeder_plan_every_day", FeederFixtures.week.apply(PlanEdit.OpenAllDays(DayOfWeek.SUNDAY)))
+
+    @Test
+    fun mealSheet() = sheet("feeder_meal_sheet") { MealSheet(FeederFixtures.mealSheet, onEdit = {}) }
+
+    @Test
+    fun applyDays() {
         if (variant.fontScale != 1f) return
-        capture("feeder_plan_editor") {
-            PlanEditor(FeederFixtures.editor, saving = false, onEdit = {}, onSave = {}, onClose = {})
+        val draft = FeederFixtures.applying
+        capture("feeder_apply_days") {
+            Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
+                ApplyDays(draft, draft.day!!, draft.day.applying!!, saving = false, callbacks = PlanEditorCallbacks())
+            }
         }
     }
 
     @Test
-    fun feedForm() {
+    fun serveNow() = sheet("feeder_serve_now") {
+        ServeSheet(FeederFixtures.serveNow, FeederFixtures.hoppers, FeederFixtures.today, false, {}, {}, {})
+    }
+
+    @Test
+    fun serveLater() = sheet("feeder_serve_later") {
+        ServeSheet(FeederFixtures.serveLater, FeederFixtures.hoppers, FeederFixtures.today, false, {}, {}, {})
+    }
+
+    private fun editor(name: String, draft: PlanDraft) {
         if (variant.fontScale != 1f) return
-        capture("feeder_feed_form") {
-            Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
-                FeedForm(
-                    FeederFixtures.feedForm,
-                    FeederFixtures.today,
-                    saving = false,
-                    onChange = {},
-                    onSave = {},
-                    onDismiss = {},
-                )
+        capture(name) {
+            PlanEditor(
+                draft,
+                java.time.DayOfWeek.SUNDAY,
+                active = false,
+                activeSending = false,
+                saving = false,
+                PlanEditorCallbacks(),
+            )
+        }
+    }
+
+    /** A sheet's content on the sheet's own colour, as it sits over the page. */
+    private fun sheet(name: String, content: @Composable () -> Unit) {
+        if (variant.fontScale != 1f) return
+        capture(name) {
+            Surface(color = PkTheme.colors.surface, contentColor = PkTheme.colors.onSurface) {
+                Box(Modifier.padding(top = 16.dp)) { content() }
             }
         }
     }

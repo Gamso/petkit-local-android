@@ -75,12 +75,27 @@ object FeedingPlanRules {
         return Meal(null, time, if (dual) Portions.Dual(1, 0) else Portions.Single(1))
     }
 
-    /** A group for the days no other group serves, with one meal. */
-    fun newGroup(groups: List<FeedingGroup>, dual: Boolean): FeedingGroup {
-        val free = DayOfWeek.entries.toSet() - groups.flatMap { it.days }.toSet()
-        val empty = FeedingGroup(free, emptyList())
-        return empty.copy(meals = listOf(newMeal(empty, dual)))
+    /**
+     * The plan read day by day, every day of the week present: a day's meals are those of every
+     * group serving it, earliest first (as the feeder serves them); a day no group serves has none.
+     */
+    fun byDay(groups: List<FeedingGroup>): Map<DayOfWeek, List<Meal>> = DayOfWeek.entries.associateWith { day ->
+        groups.filter { day in it.days }.flatMap { it.meals }.sortedBy { it.time }
     }
+
+    /**
+     * A plan edited day by day, as the groups `/app/v1` stores: the days that serve the same meals
+     * (same times, same portions) share one group, which keeps the meals of its first day, their
+     * ids included; a day with no meal is in no group. At most 7 groups, as the API allows.
+     */
+    fun groups(week: Map<DayOfWeek, List<Meal>>): List<FeedingGroup> = DayOfWeek.entries
+        .mapNotNull { day -> week[day]?.takeIf { it.isNotEmpty() }?.let { day to it.sortedBy(Meal::time) } }
+        .groupBy { (_, meals) -> meals.map { it.time to it.portions } }
+        .values
+        .map { days -> FeedingGroup(days.map { it.first }.toSet(), days.first().second) }
+
+    /** A meal to add to a day that has [meals]: the same as [newMeal] gives a group of them. */
+    fun newMeal(meals: List<Meal>, dual: Boolean): Meal = newMeal(FeedingGroup(emptySet(), meals), dual)
 
     fun feedProblems(feed: DeferredFeedRequest, now: Instant, zone: ZoneId): Set<FeedProblem> = buildSet {
         if (!feed.date.atTime(feed.time).atZone(zone).toInstant().isAfter(now)) add(FeedProblem.InThePast)

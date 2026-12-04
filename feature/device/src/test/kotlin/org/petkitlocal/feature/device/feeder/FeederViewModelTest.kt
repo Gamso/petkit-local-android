@@ -31,8 +31,8 @@ import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.domain.feeder.FeederDayKind
 import org.petkitlocal.core.domain.feeder.MealState
 import org.petkitlocal.core.domain.feeder.ObserveFeederUseCase
-import org.petkitlocal.core.domain.feeder.PlanProblem
 import org.petkitlocal.core.domain.home.TodayUseCase
+import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.EntityValue
 import org.petkitlocal.core.domain.model.Portions
 import org.petkitlocal.core.domain.repository.CommandDelivery
@@ -115,12 +115,16 @@ class FeederViewModelTest {
     }
 
     @Test
-    fun `feed now on a single hopper presses feed and reports the delivery`() = runTest(main.dispatcher) {
+    fun `serving now on a single hopper presses feed and reports the delivery`() = runTest(main.dispatcher) {
         val viewModel = open(2001)
 
-        viewModel.onFeedNow()
+        viewModel.onServe(later = false)
+        runCurrent()
+        assertEquals(Portions.Single(1), viewModel.uiState.value.serveDraft?.portions)
+        viewModel.onConfirmServe()
         runCurrent()
 
+        assertNull(viewModel.uiState.value.serveDraft)
         assertEquals(CommandSubject.Action("feed", "Feed"), viewModel.feedback?.subject)
         assertEquals(CommandResult.Sent(CommandDelivery.Queued), viewModel.feedback?.result)
         assertEquals(listOf(FakeDeviceCommandRepository.Action(2001, "feed", false)), commands.actions)
@@ -128,46 +132,55 @@ class FeederViewModelTest {
     }
 
     @Test
-    fun `feed now on a dual hopper writes the changed portions, then the hopper's button`() = runTest(main.dispatcher) {
+    fun `the sheet's Feed feeds with the feeder's own settings, writing none`() = runTest(main.dispatcher) {
         val viewModel = open(2004)
 
-        viewModel.onPortions(0, 0)
-        advanceUntilIdle()
-        viewModel.onPortions(1, 3)
-        advanceUntilIdle()
-        viewModel.onPortions(1, 99) // past the setting's max: 10
-        advanceUntilIdle()
-        assertEquals(listOf(0, 10), viewModel.uiState.value.portions)
-        viewModel.onPortions(1, 3)
-        advanceUntilIdle()
-        viewModel.onFeedNow()
+        viewModel.onAction(DeviceAction("feed", "Feed", false))
         advanceUntilIdle()
 
-        assertEquals(
-            listOf(FakeDeviceCommandRepository.Write(2004, "hopper2_portions", EntityValue.Number(3.0))),
-            commands.writes,
-        )
-        assertEquals(listOf("feed_hopper_2"), commands.actions.map { it.key })
-        // Sent: the page follows the feeder's settings again.
-        assertNull(viewModel.uiState.value.chosenPortions)
+        assertEquals(listOf("feed"), commands.actions.map { it.key })
+        assertTrue(commands.writes.isEmpty())
     }
 
     @Test
-    fun `feed now with nothing chosen says so and sends nothing`() = runTest(main.dispatcher) {
+    fun `serving now on a dual hopper writes the changed portions, within bounds, then the hopper's button`() =
+        runTest(main.dispatcher) {
+            val viewModel = open(2004)
+
+            viewModel.onServe(later = false)
+            advanceUntilIdle()
+            val draft = viewModel.uiState.value.serveDraft!!
+            // One portion from each hopper, as PetKit's app proposes.
+            assertEquals(Portions.Dual(1, 1), draft.portions)
+            viewModel.onServeDraft(draft.copy(portions = Portions.Dual(0, 99))) // past the setting's max: 10
+            advanceUntilIdle()
+            viewModel.onConfirmServe()
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf(FakeDeviceCommandRepository.Write(2004, "hopper2_portions", EntityValue.Number(10.0))),
+                commands.writes,
+            )
+            assertEquals(listOf("feed_hopper_2"), commands.actions.map { it.key })
+        }
+
+    @Test
+    fun `serving nothing says so in the sheet and sends nothing`() = runTest(main.dispatcher) {
         val viewModel = open(2004)
 
-        viewModel.onPortions(0, 0)
+        viewModel.onServe(later = false)
         advanceUntilIdle()
-        viewModel.onPortions(1, 0)
+        val draft = viewModel.uiState.value.serveDraft!!
+        viewModel.onServeDraft(draft.copy(portions = Portions.Dual(0, 0)))
         advanceUntilIdle()
-        viewModel.onFeedNow()
+        viewModel.onConfirmServe()
         advanceUntilIdle()
 
-        assertTrue(viewModel.uiState.value.nothingChosen)
+        assertEquals(setOf(FeedProblem.NothingServed), viewModel.uiState.value.serveDraft?.shownProblems)
         assertTrue(commands.actions.isEmpty())
-        viewModel.onPortions(0, 1)
+        viewModel.onServeDraft(viewModel.uiState.value.serveDraft!!.copy(portions = Portions.Dual(1, 0)))
         advanceUntilIdle()
-        assertFalse(viewModel.uiState.value.nothingChosen)
+        assertEquals(emptySet<FeedProblem>(), viewModel.uiState.value.serveDraft?.shownProblems)
     }
 
     @Test
@@ -175,9 +188,11 @@ class FeederViewModelTest {
         commands.result = Outcome.Failure(DomainError.Validation(null, "refused", "out of bounds"))
         val viewModel = open(2004)
 
-        viewModel.onPortions(0, 2)
+        viewModel.onServe(later = false)
         runCurrent()
-        viewModel.onFeedNow()
+        viewModel.onServeDraft(viewModel.uiState.value.serveDraft!!.copy(portions = Portions.Dual(2, 1)))
+        runCurrent()
+        viewModel.onConfirmServe()
         runCurrent()
 
         assertEquals(CommandSubject.Setting("hopper1_portions", "hopper1_portions"), viewModel.feedback?.subject)
@@ -200,79 +215,105 @@ class FeederViewModelTest {
     }
 
     @Test
-    fun `the plan editor shows its problems once saving was tried, then saves`() = runTest(main.dispatcher) {
+    fun `a day edited and applied to another goes out as groups, and the editor is back on the week`() =
+        runTest(main.dispatcher) {
+            val viewModel = open(2001)
+
+            viewModel.onEditPlan()
+            advanceUntilIdle()
+            listOf(
+                PlanEdit.OpenDay(DayOfWeek.MONDAY),
+                PlanEdit.EditMeal(2),
+                PlanEdit.MealPortions(hopper = 1, portions = 3),
+                PlanEdit.ConfirmMeal,
+                PlanEdit.SaveDay,
+                PlanEdit.ToggleApply(DayOfWeek.SUNDAY),
+            ).forEach(viewModel::onPlanEdit)
+            advanceUntilIdle()
+            assertEquals(setOf(DayOfWeek.SUNDAY), viewModel.uiState.value.planDraft?.day?.applying)
+            viewModel.onSavePlan()
+            runCurrent()
+            assertEquals(FeederViewModel.PLAN_SAVED, viewModel.feedback?.subject)
+            advanceUntilIdle()
+
+            val sent = feeding.saved.single()
+            assertEquals(
+                listOf(
+                    setOf(DayOfWeek.MONDAY, DayOfWeek.SUNDAY),
+                    DayOfWeek.entries.toSet() - DayOfWeek.MONDAY - DayOfWeek.SUNDAY,
+                ),
+                sent.map { it.days },
+            )
+            assertEquals(Portions.Single(3), sent[0].meals[2].portions)
+            assertEquals(Portions.Single(2), sent[1].meals[2].portions)
+            val draft = viewModel.uiState.value.planDraft!!
+            assertNull(draft.day)
+            assertEquals(Portions.Single(3), draft.meals(DayOfWeek.SUNDAY)[2].portions)
+        }
+
+    @Test
+    fun `every day's meals go out as one group of all seven days`() = runTest(main.dispatcher) {
         val viewModel = open(2001)
 
         viewModel.onEditPlan()
         advanceUntilIdle()
-        viewModel.onPlanEdit(PlanEdit.AddGroup) // Every day is taken: a group with no day.
-        advanceUntilIdle()
-        assertEquals(emptyList<PlanProblem>(), viewModel.uiState.value.planDraft?.shownProblems)
+        listOf(PlanEdit.OpenAllDays(DayOfWeek.MONDAY), PlanEdit.SaveDay).forEach(viewModel::onPlanEdit)
         viewModel.onSavePlan()
         advanceUntilIdle()
-        assertEquals(listOf(PlanProblem.NoDays(1)), viewModel.uiState.value.planDraft?.shownProblems)
-        assertTrue(feeding.saved.isEmpty())
 
-        viewModel.onPlanEdit(PlanEdit.RemoveGroup(1))
-        advanceUntilIdle()
-        viewModel.onPlanEdit(PlanEdit.ToggleDay(0, DayOfWeek.SUNDAY))
-        advanceUntilIdle()
-        viewModel.onPlanEdit(PlanEdit.MealPortions(0, 2, hopper = 1, portions = 3))
-        advanceUntilIdle()
-        viewModel.onSavePlan()
-        runCurrent()
-        assertEquals(FeederViewModel.PLAN_SAVED, viewModel.feedback?.subject)
-
-        advanceUntilIdle()
-        assertNull(viewModel.uiState.value.planDraft)
-        val sent = feeding.saved.single().single()
-        assertFalse(DayOfWeek.SUNDAY in sent.days)
-        assertEquals(Portions.Single(3), sent.meals[2].portions)
+        val sent = feeding.saved.single()
+        assertEquals(listOf(DayOfWeek.entries.toSet()), sent.map { it.days })
+        assertTrue(viewModel.uiState.value.planDraft!!.sameEveryDay)
     }
 
     @Test
-    fun `a plan the server refuses stays open with its reason`() = runTest(main.dispatcher) {
+    fun `a day the server refuses stays open with its reason`() = runTest(main.dispatcher) {
         feeding.writeResult =
             Outcome.Failure(DomainError.Validation(null, "invalid_schedule", "not a valid feeding schedule"))
         val viewModel = open(2001)
 
         viewModel.onEditPlan()
         advanceUntilIdle()
+        viewModel.onPlanEdit(PlanEdit.OpenDay(DayOfWeek.TUESDAY))
+        viewModel.onPlanEdit(PlanEdit.SaveDay)
         viewModel.onSavePlan()
         advanceUntilIdle()
 
-        val draft = viewModel.uiState.value.planDraft
-        assertNotNull(draft)
-        assertEquals("invalid_schedule", (draft!!.refusal as DomainError.Validation).code)
+        val day = viewModel.uiState.value.planDraft?.day
+        assertNotNull(day)
+        assertNull(day!!.applying)
+        assertEquals("invalid_schedule", (day.refusal as DomainError.Validation).code)
     }
 
     @Test
-    fun `a one-off feed is checked, added, then cancelled`() = runTest(main.dispatcher) {
+    fun `a feed for later is proposed in ten minutes, checked, added, then cancelled`() = runTest(main.dispatcher) {
         val viewModel = open(2004)
 
-        viewModel.onAddFeed()
+        viewModel.onServe(later = true)
         advanceUntilIdle()
-        val draft = viewModel.uiState.value.feedDraft!!
-        // 10:00 now: in an hour, on the quarter hour, one portion from the first hopper.
-        assertEquals(LocalTime.of(11, 0), draft.time)
-        assertEquals(Portions.Dual(1, 0), draft.portions)
+        val draft = viewModel.uiState.value.serveDraft!!
+        // 10:00 now.
+        assertEquals(LocalTime.of(10, 10), draft.time)
+        assertTrue(draft.later)
+        assertEquals(Portions.Dual(1, 1), draft.portions)
 
-        viewModel.onFeedDraft(draft.copy(time = LocalTime.of(9, 0), portions = Portions.Dual(0, 0)))
+        viewModel.onServeDraft(draft.copy(time = LocalTime.of(9, 0), portions = Portions.Dual(0, 0)))
         advanceUntilIdle()
-        viewModel.onSaveFeed()
+        viewModel.onConfirmServe()
         advanceUntilIdle()
         assertEquals(
             setOf(FeedProblem.InThePast, FeedProblem.NothingServed),
-            viewModel.uiState.value.feedDraft?.shownProblems,
+            viewModel.uiState.value.serveDraft?.shownProblems,
         )
         assertTrue(feeding.added.isEmpty())
 
-        viewModel.onFeedDraft(draft)
+        viewModel.onServeDraft(draft)
         advanceUntilIdle()
-        viewModel.onSaveFeed()
+        viewModel.onConfirmServe()
         advanceUntilIdle()
-        assertNull(viewModel.uiState.value.feedDraft)
+        assertNull(viewModel.uiState.value.serveDraft)
         assertEquals(listOf(draft.request), feeding.added)
+        assertTrue(commands.actions.isEmpty())
         val id = viewModel.uiState.value.page!!.deferredFeeds!!.single().id
 
         viewModel.onCancelFeed(id)

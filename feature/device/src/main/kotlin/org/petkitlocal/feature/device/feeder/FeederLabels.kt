@@ -15,7 +15,6 @@ import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 import org.petkitlocal.core.domain.feeder.MealState
-import org.petkitlocal.core.domain.feeder.PlanProblem
 import org.petkitlocal.core.domain.model.Portions
 import org.petkitlocal.feature.device.R
 
@@ -48,7 +47,7 @@ internal fun whenText(at: Instant, today: LocalDate, zone: ZoneId): String {
     }
 }
 
-/** A day's name, for the plan editor's chips and its messages. */
+/** A day's name, capitalised, for the plan editor's rows and its messages. */
 internal fun dayName(day: DayOfWeek, locale: Locale, short: Boolean = false): String =
     day.getDisplayName(if (short) TextStyle.SHORT else TextStyle.FULL, locale).replaceFirstChar { it.uppercase(locale) }
 
@@ -68,12 +67,3 @@ internal fun mealStateText(state: MealState): String = stringResource(
         MealState.Paused -> R.string.feeder_meal_paused
     },
 )
-
-@Composable
-internal fun problemText(problem: PlanProblem): String = when (problem) {
-    is PlanProblem.NoDays -> stringResource(R.string.feeder_problem_no_days)
-    is PlanProblem.DayTwice -> stringResource(R.string.feeder_problem_day_twice, dayName(problem.day, locale()))
-    is PlanProblem.SameTime -> stringResource(R.string.feeder_problem_same_time, clockText(problem.time, locale()))
-    is PlanProblem.NothingServed -> stringResource(R.string.feeder_problem_nothing)
-    is PlanProblem.TooManyMeals -> stringResource(R.string.feeder_problem_too_many)
-}

@@ -1,12 +1,10 @@
 package org.petkitlocal.feature.device.feeder
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,73 +15,87 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.time.DayOfWeek
+import java.time.format.TextStyle
 import java.time.temporal.WeekFields
-import org.petkitlocal.core.designsystem.component.PkButton
-import org.petkitlocal.core.designsystem.component.PkButtonStyle
+import java.util.Locale
+import org.petkitlocal.core.designsystem.component.PkBackButton
 import org.petkitlocal.core.designsystem.component.PkCard
-import org.petkitlocal.core.designsystem.component.PkIconButton
+import org.petkitlocal.core.designsystem.component.PkConfirmDialog
 import org.petkitlocal.core.designsystem.icon.PkIcons
 import org.petkitlocal.core.designsystem.theme.PkTheme
-import org.petkitlocal.core.domain.feeder.PlanProblem
-import org.petkitlocal.core.domain.model.FeedingGroup
 import org.petkitlocal.core.domain.model.Meal
-import org.petkitlocal.core.domain.model.Portions
 import org.petkitlocal.feature.device.R
-import org.petkitlocal.feature.device.common.errorText
 
-/** The weekly plan's editor, full screen (SPEC.md §5.6: an edit sheet for the weekly plan). */
+/** What the plan's editor can do besides editing its draft: save, pause, and close. */
+data class PlanEditorCallbacks(
+    val onEdit: (PlanEdit) -> Unit = {},
+    val onSave: () -> Unit = {},
+    val onActive: (Boolean) -> Unit = {},
+    val onClose: () -> Unit = {},
+)
+
+/**
+ * The weekly plan, full screen, day by day as PetKit's app has it (issue #128, SPEC.md §5.6):
+ * the week, one row per day; a day's meals, each opening its sheet; and, on saving a day, which
+ * other days take its meals.
+ *
+ * @param today the phone's day of the week, marked in the week.
+ * @param active the plan's pause switch as the server has it; null hides it.
+ */
 @Composable
 internal fun PlanEditorDialog(
     draft: PlanDraft,
+    today: DayOfWeek,
+    active: Boolean?,
+    activeSending: Boolean,
     saving: Boolean,
-    onEdit: (PlanEdit) -> Unit,
-    onSave: () -> Unit,
-    onClose: () -> Unit,
+    callbacks: PlanEditorCallbacks,
 ) {
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        PlanEditor(draft, saving, onEdit, onSave, onClose)
+    Dialog(
+        onDismissRequest = {
+            if (draft.day != null) callbacks.onEdit(PlanEdit.CloseDay()) else callbacks.onClose()
+        },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        PlanEditor(draft, today, active, activeSending, saving, callbacks)
     }
+    PlanEditorOverlays(draft, saving, callbacks)
 }
 
-/**
- * The editor itself, outside any window (what tests render): one card per group of days, each
- * with its days and its meals (time, portions, remove), and Save, which is never greyed out for
- * a mistake: a plan with something to fix says so where it is, once Save was pressed.
- */
+/** The week, or the day open: what tests render, outside any window. */
 @Composable
 internal fun PlanEditor(
     draft: PlanDraft,
+    today: DayOfWeek,
+    active: Boolean?,
+    activeSending: Boolean,
     saving: Boolean,
-    onEdit: (PlanEdit) -> Unit,
-    onSave: () -> Unit,
-    onClose: () -> Unit,
+    callbacks: PlanEditorCallbacks,
     modifier: Modifier = Modifier,
 ) {
-    var picking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     Column(
         modifier
             .fillMaxSize()
@@ -91,226 +103,217 @@ internal fun PlanEditor(
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .testTag(FeederTestTags.PLAN_EDITOR),
     ) {
-        EditorBar(saving, onSave, onClose)
-        draft.refusal?.let { error ->
-            Text(
-                errorText(error),
-                style = PkTheme.typography.bodyMedium,
-                color = PkTheme.colors.warning,
-                modifier = Modifier.padding(horizontal = PkTheme.spacing.gutter),
-            )
-        }
-        LazyColumn(
-            verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.cardGap),
-            contentPadding = PaddingValues(PkTheme.spacing.gutter),
-            modifier = Modifier.weight(1f),
-        ) {
-            if (draft.groups.isEmpty()) {
-                item(key = "empty") { EmptyPlan() }
+        // The window has no surface of its own: text takes the theme's colour, not the default black.
+        CompositionLocalProvider(LocalContentColor provides PkTheme.colors.onSurface) {
+            val day = draft.day
+            if (day == null) {
+                WeekView(draft, today, active, activeSending, callbacks)
+            } else {
+                DayView(day, draft.sameEveryDay, saving, callbacks)
             }
-            itemsIndexed(draft.groups) { index, group ->
-                GroupCard(index, group, draft, onEdit, onPickTime = { meal -> picking = index to meal })
-            }
-            item(key = "add") {
-                PkButton(
-                    stringResource(R.string.feeder_editor_add_group),
-                    onClick = { onEdit(PlanEdit.AddGroup) },
-                    style = PkButtonStyle.Secondary,
-                    icon = PkIcons.Add,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-    }
-    picking?.let { (group, meal) ->
-        val current = draft.groups.getOrNull(group)?.meals?.getOrNull(meal)
-        if (current != null) {
-            TimePickerSheet(current.time, onPick = { onEdit(PlanEdit.MealTime(group, meal, it)) }, onDismiss = {
-                picking =
-                    null
-            })
         }
     }
 }
 
-/** Close without saving, the title, and Save. */
+/** The meal sheet and the questions over the day: deleting a meal, leaving, applying to other days. */
 @Composable
-private fun EditorBar(saving: Boolean, onSave: () -> Unit, onClose: () -> Unit) {
+private fun PlanEditorOverlays(draft: PlanDraft, saving: Boolean, callbacks: PlanEditorCallbacks) {
+    val day = draft.day ?: return
+    val locale = locale()
+    val name = dayName(day.day, locale)
+    day.meal?.let { meal -> MealSheetDialog(meal, callbacks.onEdit) }
+    if (day.meal?.deleting == true) {
+        val time = clockText(day.meal.time, locale)
+        PkConfirmDialog(
+            title = stringResource(R.string.feeder_meal_delete_title),
+            message = if (day.allDays) {
+                stringResource(R.string.feeder_meal_delete_message_all, time)
+            } else {
+                stringResource(R.string.feeder_meal_delete_message, time, name)
+            },
+            confirmLabel = stringResource(R.string.feeder_meal_delete),
+            onConfirm = { callbacks.onEdit(PlanEdit.DeleteMeal(confirmed = true)) },
+            onDismiss = { callbacks.onEdit(PlanEdit.CancelDelete) },
+        )
+    }
+    if (day.discarding) {
+        PkConfirmDialog(
+            title = stringResource(R.string.feeder_discard_title),
+            message = if (day.allDays) {
+                stringResource(R.string.feeder_discard_message_all)
+            } else {
+                stringResource(R.string.feeder_discard_message, name)
+            },
+            confirmLabel = stringResource(R.string.feeder_discard_confirm),
+            onConfirm = { callbacks.onEdit(PlanEdit.CloseDay(force = true)) },
+            onDismiss = { callbacks.onEdit(PlanEdit.KeepEditing) },
+        )
+    }
+    if (day.replacing) {
+        PkConfirmDialog(
+            title = stringResource(R.string.feeder_replace_title),
+            message = stringResource(R.string.feeder_replace_message),
+            confirmLabel = stringResource(R.string.feeder_replace_confirm),
+            onConfirm = {
+                callbacks.onEdit(PlanEdit.SaveDay)
+                callbacks.onSave()
+            },
+            onDismiss = { callbacks.onEdit(PlanEdit.KeepEditing) },
+        )
+    }
+    // Every day's meals go to all seven days at once: no question which.
+    day.applying?.takeIf { !day.allDays }?.let { chosen ->
+        Dialog(onDismissRequest = { callbacks.onEdit(PlanEdit.DismissApply) }) {
+            ApplyDays(draft, day, chosen, saving, callbacks)
+        }
+    }
+}
+
+/** The seven days, the week starting where the locale starts it, each with its meals in short. */
+@Composable
+private fun ColumnScope.WeekView(
+    draft: PlanDraft,
+    today: DayOfWeek,
+    active: Boolean?,
+    activeSending: Boolean,
+    callbacks: PlanEditorCallbacks,
+) {
+    val locale = locale()
+    TopBar(stringResource(R.string.feeder_editor_title), callbacks.onClose)
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.cardGap),
+        contentPadding = PaddingValues(
+            start = PkTheme.spacing.gutter,
+            end = PkTheme.spacing.gutter,
+            bottom = PkTheme.spacing.gutter,
+        ),
+        modifier = Modifier.weight(1f),
+    ) {
+        item(key = "all") {
+            PkCard(Modifier.fillMaxWidth()) {
+                DayRow(
+                    title = stringResource(R.string.feeder_every_day),
+                    summary = if (draft.sameEveryDay) {
+                        daySummary(draft.meals(today))
+                    } else {
+                        stringResource(R.string.feeder_week_differs)
+                    },
+                    tag = FeederTestTags.ALL_DAYS,
+                ) { callbacks.onEdit(PlanEdit.OpenAllDays(today)) }
+            }
+        }
+        item(key = "days") {
+            PkCard(Modifier.fillMaxWidth()) {
+                weekOf(locale).forEachIndexed { index, day ->
+                    if (index > 0) HorizontalDivider(color = PkTheme.colors.outline)
+                    val name = dayName(day, locale)
+                    DayRow(
+                        title = if (day == today) stringResource(R.string.feeder_week_today, name) else name,
+                        summary = daySummary(draft.meals(day)),
+                        tag = FeederTestTags.weekDay(day),
+                        accent = day == today,
+                    ) { callbacks.onEdit(PlanEdit.OpenDay(day)) }
+                }
+            }
+        }
+        if (active != null) {
+            item(key = "active") {
+                PkCard(Modifier.fillMaxWidth()) {
+                    ActiveRow(active, activeSending, callbacks.onActive)
+                }
+            }
+        }
+    }
+}
+
+/** A row of the week: a day, or every day, with its meals in short; [accent] marks today. */
+@Composable
+private fun DayRow(title: String, summary: String, tag: String, accent: Boolean = false, onOpen: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onOpen)
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = PkTheme.spacing.s)
+            .testTag(tag),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = PkTheme.typography.titleMedium,
+                color = if (accent) PkTheme.colors.accent else PkTheme.colors.onSurface,
+            )
+            Text(summary, style = PkTheme.typography.bodyMedium, color = PkTheme.colors.onSurfaceMuted)
+        }
+        Icon(PkIcons.ChevronRight, contentDescription = null, tint = PkTheme.colors.onSurfaceMuted)
+    }
+}
+
+/** The plan's pause switch, in the week: "Plan active" or "Plan paused". */
+@Composable
+private fun ActiveRow(active: Boolean, pending: Boolean, onChange: (Boolean) -> Unit) {
+    val colors = PkTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = active, enabled = !pending, role = Role.Switch, onValueChange = onChange)
+            .testTag(FeederTestTags.PLAN_ACTIVE),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.feeder_plan), style = PkTheme.typography.titleMedium)
+            Text(
+                stringResource(if (active) R.string.feeder_plan_active else R.string.feeder_plan_paused),
+                style = PkTheme.typography.bodyMedium,
+                color = if (active) colors.accent else colors.warning,
+            )
+        }
+        Switch(
+            checked = active,
+            onCheckedChange = null,
+            enabled = !pending,
+            colors = SwitchDefaults.colors(checkedTrackColor = colors.accent, checkedThumbColor = colors.onAccent),
+        )
+    }
+}
+
+@Composable
+internal fun TopBar(title: String, onBack: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(PkTheme.spacing.gutter),
     ) {
-        PkIconButton(PkIcons.Close, stringResource(R.string.feeder_editor_close), onClose)
+        PkBackButton(onBack)
         Text(
-            stringResource(R.string.feeder_editor_title),
+            title,
             style = PkTheme.typography.titleLarge,
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = PkTheme.spacing.s)
                 .semantics { heading() },
         )
-        PkButton(
-            stringResource(R.string.feeder_editor_save),
-            onClick = onSave,
-            enabled = !saving,
-            modifier = Modifier.testTag(FeederTestTags.SAVE),
-        )
     }
 }
 
+/** "4 meals · 16 portions", or "No meal". */
 @Composable
-private fun EmptyPlan() {
-    Text(
-        stringResource(R.string.feeder_editor_empty),
-        style = PkTheme.typography.bodyLarge,
-        color = PkTheme.colors.onSurfaceMuted,
-    )
+internal fun daySummary(meals: List<Meal>): String {
+    if (meals.isEmpty()) return stringResource(R.string.feeder_week_no_meal)
+    val portions = meals.sumOf { it.portions.total }
+    return listOf(
+        pluralStringResource(R.plurals.feeder_meals_today, meals.size, meals.size),
+        pluralStringResource(R.plurals.feeder_portions, portions, portions),
+    ).joinToString(" · ")
 }
 
-@Composable
-private fun GroupCard(
-    index: Int,
-    group: FeedingGroup,
-    draft: PlanDraft,
-    onEdit: (PlanEdit) -> Unit,
-    onPickTime: (meal: Int) -> Unit,
-) {
-    val problems = draft.shownProblems.filter { it.group == index }
-    PkCard(Modifier.fillMaxWidth()) {
-        Text(
-            stringResource(R.string.feeder_editor_days),
-            style = PkTheme.typography.labelLarge,
-            color = PkTheme.colors.onSurfaceMuted,
-        )
-        DayChips(group.days) { onEdit(PlanEdit.ToggleDay(index, it)) }
-        problems.filter { it is PlanProblem.NoDays || it is PlanProblem.DayTwice || it is PlanProblem.TooManyMeals }
-            .forEach { ProblemLine(problemText(it)) }
-        group.meals.forEachIndexed { mealIndex, meal ->
-            MealEditor(
-                meal = meal,
-                problem = problems.firstOrNull {
-                    (it is PlanProblem.NothingServed && it.meal == mealIndex) ||
-                        (it is PlanProblem.SameTime && it.time == meal.time)
-                },
-                onPickTime = { onPickTime(mealIndex) },
-                onPortions = { hopper, count -> onEdit(PlanEdit.MealPortions(index, mealIndex, hopper, count)) },
-                onRemove = { onEdit(PlanEdit.RemoveMeal(index, mealIndex)) },
-            )
-        }
-        Row(
-            Modifier.fillMaxWidth().padding(top = PkTheme.spacing.xs),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            PkButton(
-                stringResource(R.string.feeder_editor_add_meal),
-                onClick = { onEdit(PlanEdit.AddMeal(index)) },
-                style = PkButtonStyle.Text,
-                icon = PkIcons.Add,
-            )
-            PkButton(
-                stringResource(R.string.feeder_editor_remove_group),
-                onClick = { onEdit(PlanEdit.RemoveGroup(index)) },
-                style = PkButtonStyle.Text,
-            )
-        }
-    }
-}
-
-/** The seven days, the week starting where the locale starts it; a chosen day is filled. */
-@OptIn(ExperimentalLayoutApi::class) // FlowRow
-@Composable
-private fun DayChips(days: Set<DayOfWeek>, onToggle: (DayOfWeek) -> Unit) {
-    val locale = locale()
+/** The seven days, from the one the locale starts its week with. */
+internal fun weekOf(locale: Locale): List<DayOfWeek> {
     val first = WeekFields.of(locale).firstDayOfWeek
-    val colors = PkTheme.colors
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(PkTheme.spacing.xxs),
-        verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.xxs),
-        modifier = Modifier.padding(top = PkTheme.spacing.xs),
-    ) {
-        List(DAYS_PER_WEEK) { first.plus(it.toLong()) }.forEach { day ->
-            val on = day in days
-            val name = dayName(day, locale)
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(PkTheme.spacing.minTouchTarget)
-                    .clip(CircleShape)
-                    .toggleable(value = on, role = Role.Checkbox, onValueChange = { onToggle(day) })
-                    .background(if (on) colors.accent else colors.surface)
-                    .border(1.dp, if (on) colors.accent else colors.outline, CircleShape)
-                    .semantics { contentDescription = name },
-            ) {
-                Text(
-                    dayName(day, locale, short = true).take(SHORT_DAY),
-                    style = PkTheme.typography.labelLarge,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
-                    color = if (on) colors.onAccent else colors.onSurface,
-                )
-            }
-        }
-    }
+    return List(DAYS_PER_WEEK) { first.plus(it.toLong()) }
 }
 
-@Composable
-private fun MealEditor(
-    meal: Meal,
-    problem: PlanProblem?,
-    onPickTime: () -> Unit,
-    onPortions: (hopper: Int, count: Int) -> Unit,
-    onRemove: () -> Unit,
-) {
-    val time = clockText(meal.time, locale())
-    val timeDescription = stringResource(R.string.feeder_editor_meal_time, time)
-    Column(Modifier.fillMaxWidth().padding(top = PkTheme.spacing.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PkButton(
-                time,
-                onClick = onPickTime,
-                style = PkButtonStyle.Secondary,
-                icon = PkIcons.Clock,
-                modifier = Modifier.semantics { contentDescription = timeDescription },
-            )
-            Box(Modifier.weight(1f))
-            PkIconButton(PkIcons.Close, stringResource(R.string.feeder_editor_remove_meal, time), onRemove)
-        }
-        when (val portions = meal.portions) {
-            is Portions.Single -> PortionLine(stringResource(R.string.feeder_portions_label), portions.amount) {
-                onPortions(1, it)
-            }
-
-            is Portions.Dual -> {
-                PortionLine(stringResource(R.string.feeder_hopper, 1), portions.hopper1) { onPortions(1, it) }
-                PortionLine(stringResource(R.string.feeder_hopper, 2), portions.hopper2) { onPortions(2, it) }
-            }
-        }
-        problem?.let { ProblemLine(problemText(it)) }
-    }
-}
-
-@Composable
-private fun PortionLine(label: String, value: Int, onChange: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            label,
-            style = PkTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        PortionStepper(label, value, 0, Portions.MAX, onChange)
-    }
-}
-
-@Composable
-internal fun ProblemLine(text: String) {
-    Text(
-        text,
-        style = PkTheme.typography.bodyMedium,
-        color = PkTheme.colors.warning,
-        modifier = Modifier.padding(top = PkTheme.spacing.xxs),
-    )
-}
+/** A day's name as a sentence carries it: "Tuesday", "mardi". */
+internal fun dayInSentence(day: DayOfWeek, locale: Locale): String = day.getDisplayName(TextStyle.FULL, locale)
 
 private const val DAYS_PER_WEEK = 7
-private const val SHORT_DAY = 3
