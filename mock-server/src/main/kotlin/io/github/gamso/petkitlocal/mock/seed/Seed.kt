@@ -663,7 +663,16 @@ class Seed(
                 "d4" to mapOf("state.desiccantLeftDays" to 3, "state.rssi" to -67),
                 "d4sh" to mapOf("settings.selectedSound" to 2),
                 // Plugged in, in smart mode (2); unplugged it would report 3 and `batteryMode` 1.
-                "ctw3" to mapOf("states.mode" to 2, "states.batteryMode" to 0),
+                // Its light and quiet-hours schedules, as petkit-local reads them over the relay
+                // (Gamso/petkit-local#175): the light's switch is its own, the ranges are text.
+                "ctw3" to
+                    mapOf(
+                        "states.mode" to 2,
+                        "states.batteryMode" to 0,
+                        "states.lightScheduleSwitch" to 1,
+                        "states.lightSchedule" to "07:00-22:00",
+                        "states.disturbSchedule" to "22:00-06:00",
+                    ),
             )
     }
 }

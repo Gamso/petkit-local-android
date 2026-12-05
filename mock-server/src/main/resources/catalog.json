@@ -1,5 +1,5 @@
 {
- "source": "9f6ddd740cd9469282e0665d0279ecf93f9a5753",
+ "source": "7512f93f118152180988718b54c79c32ed4929a4",
  "models": {
   "t3": {
    "type": "t3",
@@ -8873,6 +8873,51 @@
      "options": null,
      "option_values": null,
      "settable": true,
+     "min": null,
+     "max": null,
+     "step": 1
+    },
+    {
+     "key": "ctw3_light_schedule",
+     "name": "Light Schedule",
+     "component": "binary_sensor",
+     "value_path": "states.lightScheduleSwitch",
+     "unit": null,
+     "device_class": null,
+     "category": null,
+     "options": null,
+     "option_values": null,
+     "settable": false,
+     "min": null,
+     "max": null,
+     "step": 1
+    },
+    {
+     "key": "ctw3_light_hours",
+     "name": "Light Hours",
+     "component": "sensor",
+     "value_path": "states.lightSchedule",
+     "unit": null,
+     "device_class": null,
+     "category": null,
+     "options": null,
+     "option_values": null,
+     "settable": false,
+     "min": null,
+     "max": null,
+     "step": 1
+    },
+    {
+     "key": "ctw3_dnd_hours",
+     "name": "Do Not Disturb Hours",
+     "component": "sensor",
+     "value_path": "states.disturbSchedule",
+     "unit": null,
+     "device_class": null,
+     "category": null,
+     "options": null,
+     "option_values": null,
+     "settable": false,
      "min": null,
      "max": null,
      "step": 1
