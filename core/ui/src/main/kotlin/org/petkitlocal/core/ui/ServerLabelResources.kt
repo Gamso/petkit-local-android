@@ -5,6 +5,7 @@ package org.petkitlocal.core.ui
 
 /** `Entity.key` to its name. */
 internal val EntityLabels: Map<String, Int> = mapOf(
+    "ai_recognition" to R.string.server_entity_ai_recognition,
     "amount_eaten" to R.string.server_entity_amount_eaten,
     "auto_flush" to R.string.server_entity_auto_flush,
     "auto_refill" to R.string.server_entity_auto_refill,

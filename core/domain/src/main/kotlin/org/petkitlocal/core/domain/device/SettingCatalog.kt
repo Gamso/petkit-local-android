@@ -119,6 +119,7 @@ object SettingCatalog {
             "eat_detection",
             "move_detection",
             "smart_frame",
+            "ai_recognition",
         )
         put(
             SettingCategory.Camera,

@@ -1,5 +1,5 @@
 {
- "source": "9e00c402df8a023eeb176e65fc5672c4451ed5bc",
+ "source": "9f6ddd740cd9469282e0665d0279ecf93f9a5753",
  "models": {
   "t3": {
    "type": "t3",
@@ -2234,6 +2234,21 @@
      "min": null,
      "max": null,
      "step": 1
+    },
+    {
+     "key": "ai_recognition",
+     "name": "Facial Recognition",
+     "component": "switch",
+     "value_path": "ai.enabled",
+     "unit": null,
+     "device_class": null,
+     "category": "config",
+     "options": null,
+     "option_values": null,
+     "settable": true,
+     "min": null,
+     "max": null,
+     "step": 1
     }
    ],
    "actions": [
@@ -3495,6 +3510,21 @@
      "min": null,
      "max": null,
      "step": 1
+    },
+    {
+     "key": "ai_recognition",
+     "name": "Facial Recognition",
+     "component": "switch",
+     "value_path": "ai.enabled",
+     "unit": null,
+     "device_class": null,
+     "category": "config",
+     "options": null,
+     "option_values": null,
+     "settable": true,
+     "min": null,
+     "max": null,
+     "step": 1
     }
    ],
    "actions": [
@@ -4628,6 +4658,21 @@
      "options": null,
      "option_values": null,
      "settable": false,
+     "min": null,
+     "max": null,
+     "step": 1
+    },
+    {
+     "key": "ai_recognition",
+     "name": "Facial Recognition",
+     "component": "switch",
+     "value_path": "ai.enabled",
+     "unit": null,
+     "device_class": null,
+     "category": "config",
+     "options": null,
+     "option_values": null,
+     "settable": true,
      "min": null,
      "max": null,
      "step": 1
@@ -8359,6 +8404,21 @@
      "name": "Quiet Voice Prompts Hours",
      "component": "text",
      "value_path": "multi_config.toneMultiRange",
+     "unit": null,
+     "device_class": null,
+     "category": "config",
+     "options": null,
+     "option_values": null,
+     "settable": true,
+     "min": null,
+     "max": null,
+     "step": 1
+    },
+    {
+     "key": "ai_recognition",
+     "name": "Facial Recognition",
+     "component": "switch",
+     "value_path": "ai.enabled",
      "unit": null,
      "device_class": null,
      "category": "config",

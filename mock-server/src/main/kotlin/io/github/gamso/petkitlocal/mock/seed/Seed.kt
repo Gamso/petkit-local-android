@@ -103,7 +103,8 @@ class Seed(
 
     private fun seedValues(device: MockDevice) {
         val values = BASE_VALUES + (PER_TYPE[device.type] ?: emptyMap())
-        device.model.entities.forEach { e ->
+        // The model's, and facial recognition where this device does it.
+        (device.model.entities + device.valueEntities()).distinctBy { it.key }.forEach { e ->
             if (e.valuePath in device.doc) return@forEach
             val v =
                 values[e.valuePath] ?: when (e.component) {
@@ -588,6 +589,8 @@ class Seed(
                 "capabilities.eventImage" to true,
                 "capabilities.highLight" to true,
                 "capabilities.dynamicVideo" to true,
+                // petkit-local's facial recognition, on until turned off
+                "ai.enabled" to true,
                 // W7H
                 "state.heatRealTemp" to 24.5,
                 "state.pumpState" to 1,

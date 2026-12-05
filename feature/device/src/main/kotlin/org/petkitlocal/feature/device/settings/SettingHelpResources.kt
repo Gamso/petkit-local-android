@@ -50,6 +50,7 @@ internal val SettingHelp: Map<String, Int> = mapOf(
     "eat_detection" to R.string.device_help_eat_detection,
     "move_detection" to R.string.device_help_move_detection,
     "smart_frame" to R.string.device_help_smart_frame,
+    "ai_recognition" to R.string.device_help_ai_recognition,
     "camera" to R.string.device_help_camera,
     "microphone" to R.string.device_help_microphone,
     "night_vision" to R.string.device_help_night_vision,

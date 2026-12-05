@@ -76,6 +76,7 @@
     <string name="device_help_eat_detection">Détecte quand un animal mange.</string>
     <string name="device_help_move_detection">Détecte les mouvements devant la caméra.</string>
     <string name="device_help_smart_frame">Garde l\'animal dans le cadre quand il bouge.</string>
+    <string name="device_help_ai_recognition">Reconnaît chaque animal à son visage, d\'après les photos que petkit-local donne à l\'appareil. Désactivée, les passages sont toujours vus, sans nom.</string>
     <string name="device_help_camera">Allume ou éteint la caméra.</string>
     <string name="device_help_microphone">Active ou coupe le micro.</string>
     <string name="device_help_night_vision">Permet à la caméra de voir dans le noir.</string>

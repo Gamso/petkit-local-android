@@ -4,6 +4,7 @@
      The keys are petkit-local's own, at the commit in api/SOURCE. -->
 <resources>
     <string name="server_entity_amount_eaten">Amount Eaten</string>
+    <string name="server_entity_ai_recognition">Facial Recognition</string>
     <string name="server_entity_auto_flush">Auto Flush</string>
     <string name="server_entity_auto_refill">Auto Refill</string>
     <string name="server_entity_auto_spray">Auto Deodorizing</string>

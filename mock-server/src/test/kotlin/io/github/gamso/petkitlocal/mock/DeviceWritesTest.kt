@@ -407,6 +407,28 @@ class DeviceWritesTest {
         }
 
     @Test
+    fun `facial recognition is offered where the device does it, and stays on petkit-local`() =
+        mockTest { _, api ->
+            api.login()
+            // A Dual-Hopper 2 recognises faces though its model's catalog lists no such switch.
+            val shown = api.get("/devices/{id}", "/devices/${Seed.D4SH}")["device"].jsonObject["entities"]!!.jsonArray
+            val ai = shown.single { it.jsonObject["key"]!!.jsonPrimitive.content == "ai_recognition" }.jsonObject
+            assertEquals(true, ai["value"]!!.jsonPrimitive.content.toBoolean())
+            assertEquals(404, api.set(Seed.T4, "ai_recognition", "false").status)
+
+            val off = api.set(Seed.D4SH, "ai_recognition", "false")
+
+            assertEquals("local", off["delivered"].jsonPrimitive.content)
+            assertEquals(
+                false,
+                off["entity"]
+                    .jsonObject["value"]!!
+                    .jsonPrimitive.content
+                    .toBoolean(),
+            )
+        }
+
+    @Test
     fun `a fixed time zone wins over the device's zone until it is cleared`() =
         mockTest { _, api ->
             api.login()

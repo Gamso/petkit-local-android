@@ -166,11 +166,14 @@ class MockDevice(
         )
 
     /**
-     * Its value entities: the model's, and `k3_light` while it is a T4 relaying a K3, as
-     * petkit-local offers that switch only then (`k3LightSwitch`, petkit-local#133/#136).
+     * Its value entities: the model's, `k3_light` while it is a T4 relaying a K3, as petkit-local
+     * offers that switch only then (`k3LightSwitch`, petkit-local#133/#136), and facial
+     * recognition on a device that does it, whatever the model (a Dual-Hopper 2 does, a first one
+     * does not), as petkit-local appends it per device (`ha/categories.py`).
      */
     fun valueEntities(): List<EntityDef> =
-        model.entities.filter { it.component in VALUE_COMPONENTS } + listOfNotNull(K3_LIGHT.takeIf { hasK3Light })
+        model.entities.filter { it.component in VALUE_COMPONENTS && it.key != AI_RECOGNITION.key } +
+            listOfNotNull(K3_LIGHT.takeIf { hasK3Light }, AI_RECOGNITION.takeIf { supportsAi && !isAccessory })
 
     /** One of [valueEntities], by key. */
     fun valueEntity(key: String): EntityDef? = valueEntities().firstOrNull { it.key == key }
@@ -249,6 +252,20 @@ class MockDevice(
                 name = "K3 Light",
                 component = "switch",
                 valuePath = "state.k3LightSwitch",
+                settable = true,
+            )
+
+        /**
+         * Facial recognition (`ha/entities/switches.py` `AI_SWITCHES`): petkit-local's own setting,
+         * on by default; off, it gives the device no face to recognise. Nothing is sent to it.
+         */
+        val AI_RECOGNITION =
+            EntityDef(
+                key = "ai_recognition",
+                name = "Facial Recognition",
+                component = "switch",
+                valuePath = "ai.enabled",
+                category = "config",
                 settable = true,
             )
 

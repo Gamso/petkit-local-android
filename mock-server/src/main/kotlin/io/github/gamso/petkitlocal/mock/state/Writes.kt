@@ -95,7 +95,7 @@ fun World.setEntity(
                         JsonPrimitive(b)
                     }
 
-                    path.startsWith("local.") || path.startsWith("capabilities.") -> {
+                    path.startsWith("local.") || path.startsWith("capabilities.") || path.startsWith("ai.") -> {
                         delivered = "local"
                         JsonPrimitive(b)
                     }

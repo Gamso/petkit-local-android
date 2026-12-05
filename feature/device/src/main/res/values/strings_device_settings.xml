@@ -83,6 +83,7 @@
     <string name="device_help_eat_detection">Detects pets eating.</string>
     <string name="device_help_move_detection">Detects movement in front of the camera.</string>
     <string name="device_help_smart_frame">Keeps the pet framed as it moves.</string>
+    <string name="device_help_ai_recognition">Tells your pets apart by their face, from the photos petkit-local gives the device. Off, visits are still seen, without a name.</string>
     <string name="device_help_camera">Turns the camera on or off.</string>
     <string name="device_help_microphone">Turns the microphone on or off.</string>
     <string name="device_help_night_vision">Lets the camera see in the dark.</string>
