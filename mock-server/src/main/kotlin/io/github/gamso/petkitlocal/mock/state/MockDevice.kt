@@ -94,6 +94,15 @@ class MockDevice(
      */
     var supportsAi: Boolean = false
 
+    /** The zone it reported at signup (`config["locale"]`), empty when none. */
+    var locale: String = ""
+
+    /** The UTC offset it reported at signup, in hours; null when none. */
+    var reportedTimezone: Double? = null
+
+    /** The offset fixed by hand, in hours; null: automatic. */
+    var timezoneOverride: Double? = null
+
     /** The accessories this device relays, in the order the server lists them. */
     val accessories: MutableList<MockDevice> = mutableListOf()
 

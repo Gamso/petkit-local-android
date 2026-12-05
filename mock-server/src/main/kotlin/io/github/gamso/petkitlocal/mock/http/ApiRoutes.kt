@@ -8,6 +8,7 @@ import io.github.gamso.petkitlocal.mock.api.DeferredFeedDto
 import io.github.gamso.petkitlocal.mock.api.DeferredFeedResult
 import io.github.gamso.petkitlocal.mock.api.DeviceDetail
 import io.github.gamso.petkitlocal.mock.api.DeviceSummary
+import io.github.gamso.petkitlocal.mock.api.DeviceTimezoneDto
 import io.github.gamso.petkitlocal.mock.api.DrinkUploadResult
 import io.github.gamso.petkitlocal.mock.api.EntityWriteResult
 import io.github.gamso.petkitlocal.mock.api.EventDetail
@@ -18,6 +19,7 @@ import io.github.gamso.petkitlocal.mock.api.LoginResponse
 import io.github.gamso.petkitlocal.mock.api.NotificationSettings
 import io.github.gamso.petkitlocal.mock.api.Ok
 import io.github.gamso.petkitlocal.mock.api.TimelinePage
+import io.github.gamso.petkitlocal.mock.api.TimezoneWriteResult
 import io.github.gamso.petkitlocal.mock.api.WriteResult
 import io.github.gamso.petkitlocal.mock.media.MediaFactory
 import io.github.gamso.petkitlocal.mock.state.AppSession
@@ -32,6 +34,8 @@ import io.github.gamso.petkitlocal.mock.state.bleSync
 import io.github.gamso.petkitlocal.mock.state.deleteDeferredFeed
 import io.github.gamso.petkitlocal.mock.state.runAction
 import io.github.gamso.petkitlocal.mock.state.setEntity
+import io.github.gamso.petkitlocal.mock.state.setTimezone
+import io.github.gamso.petkitlocal.mock.state.timezone
 import io.github.gamso.petkitlocal.mock.state.uploadDrinks
 import io.github.gamso.petkitlocal.mock.state.writePlan
 import io.ktor.http.ContentType
@@ -286,6 +290,28 @@ private fun Route.deviceRoutes(world: World) {
         val value = body["value"] ?: throw ApiException(400, "bad_request", "send {\"value\": ...}")
         val (delivered, entity) = synchronized(world.lock) { world.setEntity(device, def, value) }
         call.respondJson(EntityWriteResult.serializer(), EntityWriteResult(delivered = delivered, entity = entity))
+    }
+    clockRoutes(world)
+}
+
+/** A device's clock (petkit-local `app_api/handlers/clock.py`); an accessory keeps none. */
+private fun Route.clockRoutes(world: World) {
+    fun World.clockOr404(call: ApplicationCall): MockDevice =
+        deviceOr404(call).takeUnless { it.isAccessory } ?: throw ApiException(404, "device_not_found", "no such device")
+    get("/devices/{id}/timezone") {
+        val device = world.clockOr404(call)
+        val timezone = synchronized(world.lock) { world.timezone(device) }
+        call.respondJson(DeviceTimezoneDto.serializer(), timezone)
+    }
+    put("/devices/{id}/timezone") {
+        val device = world.clockOr404(call)
+        val body = call.jsonBody()
+        val result =
+            synchronized(world.lock) {
+                val delivered = world.setTimezone(device, body)
+                TimezoneWriteResult(delivered = delivered, timezone = world.timezone(device))
+            }
+        call.respondJson(TimezoneWriteResult.serializer(), result)
     }
 }
 

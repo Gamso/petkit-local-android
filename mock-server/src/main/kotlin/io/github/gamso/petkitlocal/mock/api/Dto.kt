@@ -209,6 +209,23 @@ data class WriteResult(
     val delivered: String,
 )
 
+/** `DeviceTimezone`: the offset a device keeps its clock in, and where it comes from. */
+@Serializable
+data class DeviceTimezoneDto(
+    val effective: Double,
+    val override: Double?,
+    val reported: Double?,
+    val locale: String,
+    val source: String,
+)
+
+@Serializable
+data class TimezoneWriteResult(
+    val ok: Boolean = true,
+    val delivered: String,
+    val timezone: DeviceTimezoneDto,
+)
+
 @Serializable
 data class EntityWriteResult(
     val ok: Boolean = true,

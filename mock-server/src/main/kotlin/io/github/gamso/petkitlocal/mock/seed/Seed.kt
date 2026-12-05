@@ -67,6 +67,9 @@ class Seed(
             device.generation = s.generation
             s.talk?.let { device.talk = it }
             device.supportsAi = s.supportsAi
+            // Every device was set up in the household's zone, and reported its offset then.
+            device.locale = clock.zone.id
+            device.reportedTimezone = clock.localDateTime(clock.now()).offset.totalSeconds / 3600.0
             device.lastSeen = clock.now() - rng.nextInt(2, 40)
             world.devices[s.id] = device
             seedValues(device)

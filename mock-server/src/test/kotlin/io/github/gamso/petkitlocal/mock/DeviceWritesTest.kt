@@ -405,4 +405,23 @@ class DeviceWritesTest {
             api.client.control(HttpMethod.Put, "/devices/${Seed.T4}/state", """{"state.k3LightSwitch":0}""")
             assertEquals("false", light(Seed.T4)!!["value"]!!.jsonPrimitive.content)
         }
+
+    @Test
+    fun `a fixed time zone wins over the device's zone until it is cleared`() =
+        mockTest { _, api ->
+            api.login()
+            val clock = "/devices/{id}/timezone"
+            val automatic = api.get(clock, "/devices/${Seed.D4SH}/timezone")
+            assertEquals("locale", automatic["source"].jsonPrimitive.content)
+            assertTrue(automatic["locale"].jsonPrimitive.content.isNotEmpty())
+            assertEquals(JsonNull, automatic["override"])
+
+            val fixed = api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":5.75}""")["timezone"].jsonObject
+            assertEquals("override", fixed["source"]!!.jsonPrimitive.content)
+            assertEquals("5.75", fixed["effective"]!!.jsonPrimitive.content)
+
+            val back = api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":null}""")["timezone"].jsonObject
+            assertEquals("locale", back["source"]!!.jsonPrimitive.content)
+            assertEquals(automatic["effective"], back["effective"])
+        }
 }
