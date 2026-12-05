@@ -23,6 +23,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.DomainError
+import org.petkitlocal.core.domain.model.Entity
+import org.petkitlocal.core.domain.model.EntityComponent
+import org.petkitlocal.core.domain.model.EntityValue
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.ui.LiveCardTestTags
 import org.petkitlocal.core.ui.RecentClipsTestTags
@@ -113,6 +116,45 @@ class GenericDeviceScreenTest {
 
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(listOf("back"), calls)
+    }
+
+    /** A CTW3 with the schedules petkit-local reads over the relay (Gamso/petkit-local#175). */
+    private val schedules = Household.batteryFountain.copy(
+        entities = Household.batteryFountain.entities + listOf(
+            Entity("ctw3_light_schedule", "Light Schedule", EntityComponent.BinarySensor, EntityValue.Bool(true)),
+            Entity("ctw3_light_hours", "Light Hours", EntityComponent.Sensor, EntityValue.Text("00:00-24:00")),
+            Entity("ctw3_dnd_hours", "Do Not Disturb Hours", EntityComponent.Sensor, EntityValue.Text("22:00-06:00")),
+        ),
+    )
+
+    /** [text] shown in the row of entity [key]. */
+    private fun assertInRow(key: String, text: String) {
+        scrollTo(text)
+        compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(DeviceTestTags.entity(key)))).assertExists()
+    }
+
+    @Test
+    fun `a CTW3's light and quiet hours read as the times it sent, never as a number`() {
+        show(DeviceFixtures.generic(schedules))
+
+        assertInRow("ctw3_light_schedule", "Light Schedule")
+        assertInRow("ctw3_light_schedule", "Yes")
+        assertInRow("ctw3_light_hours", "Light Hours")
+        assertInRow("ctw3_light_hours", "00:00-24:00")
+        assertInRow("ctw3_dnd_hours", "Do Not Disturb Hours")
+        assertInRow("ctw3_dnd_hours", "22:00-06:00")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w411dp-h2000dp")
+    fun `a CTW3's schedules are named in French`() {
+        show(DeviceFixtures.generic(schedules))
+
+        assertInRow("ctw3_light_schedule", "Programme lumière")
+        assertInRow("ctw3_light_hours", "Horaires de la lumière")
+        assertInRow("ctw3_light_hours", "00:00-24:00")
+        assertInRow("ctw3_dnd_hours", "Horaires de silence")
+        assertInRow("ctw3_dnd_hours", "22:00-06:00")
     }
 
     @Test

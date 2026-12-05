@@ -35,11 +35,14 @@
     <string name="server_entity_ctw3_brightness">Brightness</string>
     <string name="server_entity_ctw3_child_lock">Child Lock</string>
     <string name="server_entity_ctw3_dnd">Do Not Disturb</string>
+    <string name="server_entity_ctw3_dnd_hours">Do Not Disturb Hours</string>
     <string name="server_entity_ctw3_drinking">Drinking</string>
     <string name="server_entity_ctw3_energy_interval">Battery Work Time</string>
     <string name="server_entity_ctw3_filter">Filter</string>
     <string name="server_entity_ctw3_filter_warn">Filter Warning</string>
     <string name="server_entity_ctw3_light">Light</string>
+    <string name="server_entity_ctw3_light_hours">Light Hours</string>
+    <string name="server_entity_ctw3_light_schedule">Light Schedule</string>
     <string name="server_entity_ctw3_low_battery">Low Battery</string>
     <string name="server_entity_ctw3_mode">Flow Mode</string>
     <string name="server_entity_ctw3_power">Power</string>

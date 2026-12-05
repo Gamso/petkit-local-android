@@ -35,11 +35,14 @@
     <string name="server_entity_ctw3_brightness">Luminosité</string>
     <string name="server_entity_ctw3_child_lock">Sécurité enfant</string>
     <string name="server_entity_ctw3_dnd">Ne pas déranger</string>
+    <string name="server_entity_ctw3_dnd_hours">Horaires de silence</string>
     <string name="server_entity_ctw3_drinking">En train de boire</string>
     <string name="server_entity_ctw3_energy_interval">Durée de marche sur batterie</string>
     <string name="server_entity_ctw3_filter">Filtre</string>
     <string name="server_entity_ctw3_filter_warn">Alerte filtre</string>
     <string name="server_entity_ctw3_light">Lumière</string>
+    <string name="server_entity_ctw3_light_hours">Horaires de la lumière</string>
+    <string name="server_entity_ctw3_light_schedule">Programme lumière</string>
     <string name="server_entity_ctw3_low_battery">Batterie faible</string>
     <string name="server_entity_ctw3_mode">Mode d\'écoulement</string>
     <string name="server_entity_ctw3_power">Alimentation</string>
