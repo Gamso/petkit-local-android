@@ -170,12 +170,28 @@ fun World.playFeed(
                     device.incr("state.feedState.times", 1.0)
                     device.incr("state.feedState.realAmountTotal", total * GRAMS_PER_PORTION)
                     device.setIfShown("state.lastFeed", iso(clock.now()))
-                    if (device.isDualHopper) countHoppers(device, source, a1 ?: 0, a2 ?: 0)
+                    if (device.isDualHopper) {
+                        countHoppers(device, source, a1 ?: 0, a2 ?: 0)
+                        refillDispensing(device, a1 ?: 0, a2 ?: 0)
+                    }
                     device.number("state.bowl")?.let { device["state.bowl"] = minOf(100.0, it + 15) }
                     feedCard(device, clock.now(), source, portions ?: 1, a1, a2)
                 }
             publish(card)
         }
+}
+
+/**
+ * A Dual-Hopper 2 clears a hopper's "empty" when a feed puts out its portions from it, and only
+ * then (petkit-local#167): a hopper that dispenses has food.
+ */
+private fun refillDispensing(
+    device: MockDevice,
+    a1: Int,
+    a2: Int,
+) {
+    if (a1 > 0) device.setIfShown("state.food1", 2)
+    if (a2 > 0) device.setIfShown("state.food2", 2)
 }
 
 private fun countHoppers(
@@ -396,12 +412,8 @@ private fun World.feederAction(
             }
         }
 
-        "food_replenished" -> {
-            change(device) {
-                listOf("state.food", "state.food1", "state.food2").forEach { device.setIfShown(it, 2) }
-                device.setIfShown("state.foodLow", 0)
-            }
-        }
+        // "food_replenished" changes nothing: petkit-local only passes it on to the feeder, and a
+        // Dual-Hopper 2 shows no effect (petkit-local#167). The hopper flags are the feeder's own.
     }
 }
 

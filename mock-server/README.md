@@ -291,6 +291,11 @@ Actions behave like the device. For example, `cleaning_start` moves `device_stat
 "Mechanism started" and is then replaced by "Manual cleaning completed". A box that is already busy
 ignores a new start.
 
+A feeder's "food replenished" (`food_replenished`) changes nothing here, as on a real Dual-Hopper 2:
+petkit-local only passes it on, and the hopper levels are what the feeder reports. On the
+Dual-Hopper, a feed that puts out portions from a hopper marks that hopper as having food, which
+is how the seeded empty hopper 2 is filled again.
+
 ## Control API
 
 Under `/mock`, no authentication, JSON in and out. It is meant for the app's end-to-end tests, and

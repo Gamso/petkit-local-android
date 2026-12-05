@@ -333,6 +333,27 @@ class DeviceWritesTest {
         }
 
     @Test
+    fun `food replenished leaves an empty hopper empty, a feed from it fills it`() =
+        mockTest { _, api ->
+            api.login()
+
+            suspend fun hopper2() =
+                api
+                    .get("/devices/{id}", "/devices/${Seed.D4SH}")["device"]
+                    .jsonObject["entities"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .first { it["key"]!!.jsonPrimitive.content == "hopper2_level" }["display"]!!
+                    .jsonPrimitive.content
+            assertEquals("Empty", hopper2())
+            assertEquals(200, api.post(action, "/devices/${Seed.D4SH}/actions/food_replenished").status)
+            assertEquals("Empty", hopper2())
+            assertEquals(200, api.post(action, "/devices/${Seed.D4SH}/actions/feed_hopper_2").status)
+            kotlinx.coroutines.delay(300)
+            assertEquals("Has food", hopper2())
+        }
+
+    @Test
     fun `a due one-off feed is served and leaves the list`() =
         mockTest { world, api ->
             api.login()
