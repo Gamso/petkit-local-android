@@ -284,6 +284,10 @@ object DeviceTestTags {
     const val STATUS = "device:status"
     const val EDITOR = "device:editor"
     const val EDITOR_SAVE = "device:editor:save"
+    const val TIMEZONE_ROW = "device:timezone"
+    const val TIMEZONE_EDITOR = "device:timezone:editor"
+    const val TIMEZONE_AUTOMATIC = "device:timezone:automatic"
+    const val TIMEZONE_FIXED = "device:timezone:fixed"
 
     /** A Bluetooth accessory's way to the device relaying it, or a part's way to its accessory. */
     const val RELAY = "device:relay"

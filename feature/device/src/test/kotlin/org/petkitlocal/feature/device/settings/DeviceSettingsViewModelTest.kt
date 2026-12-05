@@ -20,20 +20,26 @@ import org.petkitlocal.core.domain.device.DeviceIdentity
 import org.petkitlocal.core.domain.device.DeviceLink
 import org.petkitlocal.core.domain.device.EntityWriteProblem
 import org.petkitlocal.core.domain.device.ObserveDeviceSettingsUseCase
+import org.petkitlocal.core.domain.device.ObserveDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
+import org.petkitlocal.core.domain.device.RefreshDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
+import org.petkitlocal.core.domain.device.SetDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.device.SettingCategory
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.TimezoneSource
 import org.petkitlocal.core.domain.repository.CommandDelivery
 import org.petkitlocal.core.testing.FakeDeviceCommandRepository
 import org.petkitlocal.core.testing.FakeDeviceRepository
+import org.petkitlocal.core.testing.FakeDeviceTimezoneRepository
 import org.petkitlocal.core.testing.FakeLiveUpdatesRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
 import org.petkitlocal.feature.device.DeviceFixtures
+import org.petkitlocal.feature.device.R
 import org.petkitlocal.feature.device.common.CommandResult
 import org.petkitlocal.feature.device.common.CommandSubject
 
@@ -47,6 +53,9 @@ class DeviceSettingsViewModelTest {
     )
     private val commands = FakeDeviceCommandRepository()
     private var deviceId = DeviceFixtures.fountain.id
+    private val timezones = FakeDeviceTimezoneRepository(
+        mutableMapOf(DeviceFixtures.fountain.id to FakeDeviceTimezoneRepository.PARIS),
+    )
     private val viewModel by lazy {
         DeviceSettingsViewModel(
             SavedStateHandle(mapOf(DEVICE_ID_KEY to deviceId)),
@@ -54,6 +63,9 @@ class DeviceSettingsViewModelTest {
             ObserveLiveUpdatesUseCase(FakeLiveUpdatesRepository()),
             RunDeviceActionUseCase(commands),
             SetEntityValueUseCase(commands),
+            ObserveDeviceTimezoneUseCase(timezones),
+            RefreshDeviceTimezoneUseCase(timezones),
+            SetDeviceTimezoneUseCase(timezones),
             Household.clock,
         )
     }
@@ -225,5 +237,75 @@ class DeviceSettingsViewModelTest {
         viewModel.onConfirmAction()
         assertEquals(listOf(FakeDeviceCommandRepository.Action(1002, "reset_n50", confirm = true)), commands.actions)
         assertEquals(CommandResult.Sent(CommandDelivery.Mqtt), viewModel.uiState.value.commands.feedback!!.result)
+    }
+
+    @Test
+    fun `the time zone is read when the screen opens`() = runTest(main.dispatcher) {
+        shown()
+
+        assertEquals(1, timezones.refreshes)
+        assertEquals(FakeDeviceTimezoneRepository.PARIS, viewModel.uiState.value.timezone)
+    }
+
+    @Test
+    fun `a time zone that cannot be read shows no clock`() = runTest(main.dispatcher) {
+        deviceId = DeviceFixtures.purifier.id
+        shown()
+
+        assertNull(viewModel.uiState.value.timezone)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class) // runCurrent
+    @Test
+    fun `a fixed offset is sent, the editor closes and the banner says how it went out`() = runTest(main.dispatcher) {
+        shown()
+        val gate = CompletableDeferred<Unit>()
+        timezones.gate = gate
+        viewModel.timezoneEditor.onEdit()
+
+        viewModel.timezoneEditor.onSave(5.75)
+
+        assertTrue(viewModel.uiState.value.timezoneEditor!!.saving)
+        // A second Save while the first is in flight sends nothing.
+        viewModel.timezoneEditor.onSave(3.0)
+        gate.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf(deviceId to 5.75), timezones.writes)
+        assertNull(viewModel.uiState.value.timezoneEditor)
+        with(viewModel.uiState.value.timezone!!) {
+            assertEquals(5.75, fixed)
+            assertEquals(TimezoneSource.Fixed, source)
+        }
+        val feedback = viewModel.uiState.value.commands.feedback!!
+        assertEquals(CommandSubject.Labelled("timezone", "Time zone", R.string.device_timezone_title), feedback.subject)
+        assertEquals(CommandResult.Sent(CommandDelivery.Mqtt), feedback.result)
+    }
+
+    @Test
+    fun `a refused time zone keeps the editor open with the reason`() = runTest(main.dispatcher) {
+        shown()
+        val refusal = DomainError.Validation(field = "override", code = "invalid_timezone", message = "no")
+        timezones.result = Outcome.Failure(refusal)
+        viewModel.timezoneEditor.onEdit()
+
+        viewModel.timezoneEditor.onSave(null)
+
+        assertEquals(TimezoneEditorState(error = refusal), viewModel.uiState.value.timezoneEditor)
+        assertEquals(FakeDeviceTimezoneRepository.PARIS, viewModel.uiState.value.timezone)
+    }
+
+    @Test
+    fun `an offset out of range is refused before any request`() = runTest(main.dispatcher) {
+        shown()
+        viewModel.timezoneEditor.onEdit()
+
+        viewModel.timezoneEditor.onSave(15.0)
+
+        assertTrue(timezones.writes.isEmpty())
+        assertEquals(
+            "invalid_timezone",
+            (viewModel.uiState.value.timezoneEditor!!.error as DomainError.Validation).code,
+        )
     }
 }

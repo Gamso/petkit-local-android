@@ -118,4 +118,17 @@
     <string name="device_help_signal_lights_disturb_period">When the signal lights stay off, as HH:MM-HH:MM.</string>
     <string name="device_help_cleaning_schedule">The cleaning schedule in its raw JSON form.</string>
     <string name="device_help_feeding_schedule">The meal plan in its raw JSON form; the Feeding plan screen edits it.</string>
+    <string name="device_timezone_section">Clock</string>
+    <string name="device_timezone_title">Time zone</string>
+    <string name="device_timezone_explanation">The device keeps its clock in this offset from UTC: every meal and cleaning time runs on it, so a wrong one moves them all by as many hours.</string>
+    <string name="device_timezone_source_zone">Automatic, from its zone %1$s, daylight saving followed.</string>
+    <string name="device_timezone_source_device">Automatic, from the offset the device gave when it was set up.</string>
+    <string name="device_timezone_source_server">Automatic, from petkit-local\'s own zone: the device gave none.</string>
+    <string name="device_timezone_source_automatic">Automatic.</string>
+    <string name="device_timezone_source_fixed">Fixed by hand: daylight saving is not followed.</string>
+    <string name="device_timezone_automatic">Automatic</string>
+    <string name="device_timezone_automatic_zone">From the zone the device reported, %1$s, daylight saving followed.</string>
+    <string name="device_timezone_automatic_detail">From what the device reported, else petkit-local\'s own zone.</string>
+    <string name="device_timezone_fixed">Fixed offset</string>
+    <string name="device_timezone_fixed_detail">Kept as chosen: daylight saving does not change it.</string>
 </resources>

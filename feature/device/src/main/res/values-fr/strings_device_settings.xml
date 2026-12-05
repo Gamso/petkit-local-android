@@ -111,4 +111,17 @@
     <string name="device_help_signal_lights_disturb_period">Quand les voyants de signal restent éteints, au format HH:MM-HH:MM.</string>
     <string name="device_help_cleaning_schedule">Le programme de nettoyage, au format JSON brut.</string>
     <string name="device_help_feeding_schedule">Le programme des repas, au format JSON brut ; l\'écran du programme le modifie.</string>
+    <string name="device_timezone_section">Horloge</string>
+    <string name="device_timezone_title">Fuseau horaire</string>
+    <string name="device_timezone_explanation">L\'appareil règle son horloge sur ce décalage par rapport à UTC : tous les repas et les heures de nettoyage en dépendent, un mauvais décalage les déplace d\'autant d\'heures.</string>
+    <string name="device_timezone_source_zone">Automatique, d\'après son fuseau %1$s, heure d\'été suivie.</string>
+    <string name="device_timezone_source_device">Automatique, d\'après le décalage donné par l\'appareil à son installation.</string>
+    <string name="device_timezone_source_server">Automatique, d\'après le fuseau de petkit-local : l\'appareil n\'en a donné aucun.</string>
+    <string name="device_timezone_source_automatic">Automatique.</string>
+    <string name="device_timezone_source_fixed">Fixé à la main : l\'heure d\'été n\'est pas suivie.</string>
+    <string name="device_timezone_automatic">Automatique</string>
+    <string name="device_timezone_automatic_zone">D\'après le fuseau donné par l\'appareil, %1$s, heure d\'été suivie.</string>
+    <string name="device_timezone_automatic_detail">D\'après ce que l\'appareil a donné, sinon le fuseau de petkit-local.</string>
+    <string name="device_timezone_fixed">Décalage fixe</string>
+    <string name="device_timezone_fixed_detail">Gardé tel quel : l\'heure d\'été ne le change pas.</string>
 </resources>

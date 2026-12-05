@@ -93,6 +93,10 @@ data class DeviceSettingsActions(
     val onDismissConfirmation: () -> Unit = {},
     /** The serial number is on the clipboard. */
     val onSerialCopied: () -> Unit = {},
+    val onEditTimezone: () -> Unit = {},
+    /** A fixed offset in hours, or null for automatic. */
+    val onSaveTimezone: (Double?) -> Unit = {},
+    val onDismissTimezone: () -> Unit = {},
 )
 
 @Composable
@@ -111,6 +115,9 @@ internal fun DeviceSettingsRoute(onBack: () -> Unit, viewModel: DeviceSettingsVi
             onConfirmAction = viewModel::onConfirmAction,
             onDismissConfirmation = viewModel::onDismissConfirmation,
             onSerialCopied = viewModel::onSerialCopied,
+            onEditTimezone = viewModel.timezoneEditor::onEdit,
+            onSaveTimezone = viewModel.timezoneEditor::onSave,
+            onDismissTimezone = viewModel.timezoneEditor::onDismiss,
         ),
     )
 }
@@ -175,6 +182,11 @@ internal fun DeviceSettingsScreen(
             onDismiss = actions.onDismissEditor,
         )
     }
+    val timezone = uiState.timezone
+    val timezoneEditor = uiState.timezoneEditor
+    if (timezone != null && timezoneEditor != null) {
+        TimezoneEditorDialog(timezone, timezoneEditor, actions.onSaveTimezone, actions.onDismissTimezone)
+    }
     uiState.commands.confirming?.let { action ->
         ActionConfirmation(action, onConfirm = actions.onConfirmAction, onDismiss = actions.onDismissConfirmation)
     }
@@ -215,20 +227,27 @@ private fun LazyListScope.groups(
                 )
             }
             quickActionsSetting(device, quick)
+            timezoneSetting(uiState.timezone, actions.onEditTimezone)
         }
 
         else -> uiState.groups.forEachIndexed { index, group ->
             val family = device.family
-            // This phone's own setting, after the device's and before what is folded away.
+            // This phone's own setting and the device's clock, after its settings and before what is folded away.
             val firstFolded = uiState.groups.indexOfFirst { it.category.folded }
-            if (index == firstFolded) quickActionsSetting(device, quick)
+            if (index == firstFolded) {
+                quickActionsSetting(device, quick)
+                timezoneSetting(uiState.timezone, actions.onEditTimezone)
+            }
             if (group.category.folded) {
                 item(key = "group-${group.category}") { FoldedGroup(group, family, uiState, labels, actions) }
             } else {
                 item(key = "title-${group.category}") { DeviceSectionTitle(categoryTitle(group.category)) }
                 item(key = "group-${group.category}") { GroupCard(group, family, uiState, labels, actions) }
             }
-            if (index == uiState.groups.lastIndex && firstFolded < 0) quickActionsSetting(device, quick)
+            if (index == uiState.groups.lastIndex && firstFolded < 0) {
+                quickActionsSetting(device, quick)
+                timezoneSetting(uiState.timezone, actions.onEditTimezone)
+            }
         }
     }
 }
