@@ -46,7 +46,7 @@ roborazzi = "1.79.0"
 snakeyaml = "2.7"
 turbine = "1.2.1"
 
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 kover = "0.9.11"
 ktlint = "1.8.0"
 ktlint-gradle = "14.2.0"
