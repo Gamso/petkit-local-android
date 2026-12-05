@@ -32,6 +32,7 @@ import org.petkitlocal.core.network.dto.DeviceDetailDto
 import org.petkitlocal.core.network.dto.DeviceKind
 import org.petkitlocal.core.network.dto.DeviceSummaryDto
 import org.petkitlocal.core.network.dto.DeviceTalk
+import org.petkitlocal.core.network.dto.DeviceTimezoneDto
 import org.petkitlocal.core.network.dto.DeviceTransport
 import org.petkitlocal.core.network.dto.DrinkRecordUploadDto
 import org.petkitlocal.core.network.dto.DrinkUploadRequestDto
@@ -80,6 +81,7 @@ import org.petkitlocal.core.network.dto.TimelineFilter
 import org.petkitlocal.core.network.dto.TimelineItemDto
 import org.petkitlocal.core.network.dto.TimelinePageDto
 import org.petkitlocal.core.network.dto.TimelineStepDto
+import org.petkitlocal.core.network.dto.TimezoneWriteResultDto
 import org.petkitlocal.core.network.dto.UpdateMessageDto
 import org.petkitlocal.core.network.dto.WriteResultDto
 
@@ -122,6 +124,8 @@ class SchemaContractTest {
         "FeedingPlan" to FeedingPlanDto.serializer(),
         "FeedingPlanWrite" to FeedingPlanWriteDto.serializer(),
         "FeedingPlanResult" to FeedingPlanResultDto.serializer(),
+        "DeviceTimezone" to DeviceTimezoneDto.serializer(),
+        "TimezoneWriteResult" to TimezoneWriteResultDto.serializer(),
         "DeferredFeed" to DeferredFeedDto.serializer(),
         "DeferredFeedRequest" to DeferredFeedRequestDto.serializer(),
         "DeferredFeedResult" to DeferredFeedResultDto.serializer(),

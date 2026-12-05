@@ -119,6 +119,7 @@ object SettingCatalog {
             "eat_detection",
             "move_detection",
             "smart_frame",
+            "ai_recognition",
         )
         put(
             SettingCategory.Camera,
@@ -188,9 +189,7 @@ object SettingCatalog {
         "bury",
         "kitten",
         "underweight",
-        "surplus_level",
         "feed_sound",
-        "voice_dispense",
         "w5_dnd",
         "ctw3_dnd",
         "wander_detection",

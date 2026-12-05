@@ -12,6 +12,7 @@ import org.petkitlocal.core.network.dto.DeferredFeedRequestDto
 import org.petkitlocal.core.network.dto.DeferredFeedResultDto
 import org.petkitlocal.core.network.dto.DeviceListResponseDto
 import org.petkitlocal.core.network.dto.DeviceResponseDto
+import org.petkitlocal.core.network.dto.DeviceTimezoneDto
 import org.petkitlocal.core.network.dto.DrinkUploadRequestDto
 import org.petkitlocal.core.network.dto.DrinkUploadResultDto
 import org.petkitlocal.core.network.dto.EntityWriteRequestDto
@@ -36,6 +37,8 @@ import org.petkitlocal.core.network.dto.PetWriteResponseDto
 import org.petkitlocal.core.network.dto.PetsSourceDto
 import org.petkitlocal.core.network.dto.PetsSourceRequestDto
 import org.petkitlocal.core.network.dto.TimelinePageDto
+import org.petkitlocal.core.network.dto.TimezoneWriteRequestDto
+import org.petkitlocal.core.network.dto.TimezoneWriteResultDto
 import org.petkitlocal.core.network.dto.WriteResultDto
 import retrofit2.Response
 import retrofit2.http.Body
@@ -117,6 +120,15 @@ interface PetkitApi {
         @Path("key") key: String,
         @Body body: EntityWriteRequestDto,
     ): EntityWriteResultDto
+
+    // a device's clock
+
+    @GET("devices/{id}/timezone")
+    suspend fun getDeviceTimezone(@Path("id") id: Long): DeviceTimezoneDto
+
+    /** `override` JSON null goes back to the offset read from the device's zone. */
+    @PUT("devices/{id}/timezone")
+    suspend fun setDeviceTimezone(@Path("id") id: Long, @Body body: TimezoneWriteRequestDto): TimezoneWriteResultDto
 
     // feeding
 

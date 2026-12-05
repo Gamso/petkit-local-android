@@ -43,6 +43,8 @@
     <string name="device_help_hopper1_portions">Portions données par le réservoir 1 lors d\'un repas à la main.</string>
     <string name="device_help_hopper2_portions">Portions données par le réservoir 2 lors d\'un repas à la main.</string>
     <string name="device_help_food_warn">Prévient quand les croquettes viennent à manquer.</string>
+    <string name="device_help_surplus_level">Contrôle des restes : le distributeur peut retenir un repas programmé tant qu\'il reste autant de croquettes dans la gamelle. Les niveaux sont ceux de PetKit ; le repas sauté n\'est pas encore confirmé.</string>
+    <string name="device_help_voice_dispense">Joue un son au moment où un repas est servi, pour appeler l\'animal. Les messages parlés de l\'appareil sont sous Annonces vocales.</string>
     <string name="device_help_w5_power">Allume ou éteint la fontaine.</string>
     <string name="device_help_ctw3_power">Allume ou éteint la fontaine.</string>
     <string name="device_help_flow_mode">Comment l\'eau coule : en continu, par cycles ou à l\'approche d\'un animal.</string>
@@ -76,6 +78,7 @@
     <string name="device_help_eat_detection">Détecte quand un animal mange.</string>
     <string name="device_help_move_detection">Détecte les mouvements devant la caméra.</string>
     <string name="device_help_smart_frame">Garde l\'animal dans le cadre quand il bouge.</string>
+    <string name="device_help_ai_recognition">Reconnaît chaque animal à son visage, d\'après les photos que petkit-local donne à l\'appareil. Désactivée, les passages sont toujours vus, sans nom.</string>
     <string name="device_help_camera">Allume ou éteint la caméra.</string>
     <string name="device_help_microphone">Active ou coupe le micro.</string>
     <string name="device_help_night_vision">Permet à la caméra de voir dans le noir.</string>
@@ -111,4 +114,17 @@
     <string name="device_help_signal_lights_disturb_period">Quand les voyants de signal restent éteints, au format HH:MM-HH:MM.</string>
     <string name="device_help_cleaning_schedule">Le programme de nettoyage, au format JSON brut.</string>
     <string name="device_help_feeding_schedule">Le programme des repas, au format JSON brut ; l\'écran du programme le modifie.</string>
+    <string name="device_timezone_section">Horloge</string>
+    <string name="device_timezone_title">Fuseau horaire</string>
+    <string name="device_timezone_explanation">L\'appareil règle son horloge sur ce décalage par rapport à UTC : tous les repas et les heures de nettoyage en dépendent, un mauvais décalage les déplace d\'autant d\'heures.</string>
+    <string name="device_timezone_source_zone">Automatique, d\'après son fuseau %1$s, heure d\'été suivie.</string>
+    <string name="device_timezone_source_device">Automatique, d\'après le décalage donné par l\'appareil à son installation.</string>
+    <string name="device_timezone_source_server">Automatique, d\'après le fuseau de petkit-local : l\'appareil n\'en a donné aucun.</string>
+    <string name="device_timezone_source_automatic">Automatique.</string>
+    <string name="device_timezone_source_fixed">Fixé à la main : l\'heure d\'été n\'est pas suivie.</string>
+    <string name="device_timezone_automatic">Automatique</string>
+    <string name="device_timezone_automatic_zone">D\'après le fuseau donné par l\'appareil, %1$s, heure d\'été suivie.</string>
+    <string name="device_timezone_automatic_detail">D\'après ce que l\'appareil a donné, sinon le fuseau de petkit-local.</string>
+    <string name="device_timezone_fixed">Décalage fixe</string>
+    <string name="device_timezone_fixed_detail">Gardé tel quel : l\'heure d\'été ne le change pas.</string>
 </resources>

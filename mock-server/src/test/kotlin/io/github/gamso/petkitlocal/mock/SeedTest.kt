@@ -74,12 +74,14 @@ class SeedTest {
     @Test
     fun `each device shows exactly the entities and actions petkit-local defines for its model`() {
         val catalog = Catalog.load()
-        assertEquals("9e00c402df8a023eeb176e65fc5672c4451ed5bc", catalog.source)
+        assertEquals("9f6ddd740cd9469282e0665d0279ecf93f9a5753", catalog.source)
         world.devices.values.forEach { d ->
             val detail = d.detail()
-            // A T4 relaying a K3 also offers the K3's light, which the catalog has no rule for.
-            val linked = if (d.hasK3Light) listOf("k3_light") else emptyList()
-            assertEquals(catalog.model(d.type).entities.map { it.key } + linked, detail.entities.map { it.key }, d.type)
+            // A T4 relaying a K3 also offers the K3's light, which the catalog has no rule for, and
+            // facial recognition goes by the device, not its model (a Dual-Hopper 2 does it).
+            val linked = listOfNotNull("k3_light".takeIf { d.hasK3Light }, "ai_recognition".takeIf { d.supportsAi })
+            val modelKeys = catalog.model(d.type).entities.map { it.key } - "ai_recognition"
+            assertEquals(modelKeys + linked, detail.entities.map { it.key }, d.type)
             assertEquals(catalog.model(d.type).actions.map { it.key }, detail.actions.map { it.key }, d.type)
         }
         val t4 = world.devices.getValue(Seed.T4).detail()

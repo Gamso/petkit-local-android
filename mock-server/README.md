@@ -117,6 +117,12 @@ the commit recorded in `api/SOURCE`.
     and refused with 409 `accessory_unreachable` otherwise, never queued.
   - `delivered` is `mqtt` for a device online on MQTT, `queued` otherwise, and `local` for
     petkit-local's own settings.
+  - Facial recognition (`ai_recognition`, on by default) is offered on every device with
+    `supports_ai`, whatever its model's catalog says (a Dual-Hopper 2 has it), as petkit-local
+    appends it per device; a write is `local`.
+  - Every WiFi device has a clock (`/devices/{id}/timezone`): it reported the mock's zone and its
+    offset at setup. An override from −12 to 14 wins until set back to null; anything else is 422
+    `invalid_timezone`, and an accessory is 404.
   - A CTW3's battery mode (`states.mode` 3) shows as `ctw3_mode` `display` `battery`, never among
     its `options`, with the read-only `ctw3_battery_mode` true. A `ctw3_mode` write then gets 422
     `on_battery` (after the relay check, as petkit-local orders them) and nothing is stored; Pause

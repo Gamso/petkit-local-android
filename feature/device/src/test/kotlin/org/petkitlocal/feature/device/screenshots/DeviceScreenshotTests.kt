@@ -39,6 +39,8 @@ import org.petkitlocal.feature.device.settings.DeviceSettingsActions
 import org.petkitlocal.feature.device.settings.DeviceSettingsScreen
 import org.petkitlocal.feature.device.settings.SettingEditorContent
 import org.petkitlocal.feature.device.settings.SettingEditorState
+import org.petkitlocal.feature.device.settings.TimezoneEditorContent
+import org.petkitlocal.feature.device.settings.TimezoneEditorState
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -198,7 +200,10 @@ class DeviceSettingsScreenshotTest(private val variant: ScreenshotVariant) {
     fun settings() {
         if (variant.fontScale != 1f) return
         capture("settings_fountain", variant) {
-            DeviceSettingsScreen(DeviceFixtures.settings(commands = DeviceFixtures.refused), DeviceSettingsActions())
+            DeviceSettingsScreen(
+                DeviceFixtures.settings(commands = DeviceFixtures.refused, timezone = DeviceFixtures.paris),
+                DeviceSettingsActions(),
+            )
         }
     }
 
@@ -240,6 +245,21 @@ class SettingEditorsScreenshotTest(private val variant: ScreenshotVariant) {
 
     @Test
     fun text() = editor("editor_text", SettingEditorState(DeviceFixtures.quietHours, saving = true))
+
+    /** The device's clock, fixed by hand on a quarter hour, and refused by the server. */
+    @Test
+    fun timezone() = capture("editor_timezone", variant) {
+        PkPreviewSurface {
+            TimezoneEditorContent(
+                DeviceFixtures.kathmandu,
+                TimezoneEditorState(
+                    error = DomainError.Validation(field = "override", code = "invalid_timezone", message = ""),
+                ),
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+    }
 
     private fun editor(name: String, state: SettingEditorState) = capture(name, variant) {
         PkPreviewSurface { SettingEditorContent(state, onSave = {}, onDismiss = {}) }

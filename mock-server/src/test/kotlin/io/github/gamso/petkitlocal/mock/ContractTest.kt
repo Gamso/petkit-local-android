@@ -124,6 +124,22 @@ class ContractTest {
             assertEquals(409, api.put(entity, "/devices/${Seed.CTW3}/entities/ctw3_light", """{"value":true}""").status)
             assertEquals(200, api.put(entity, "/devices/${Seed.W5}/entities/w5_light", """{"value":true}""").status)
             assertEquals(401, api.put(entity, "/devices/${Seed.T4}/entities/child_lock", """{"value":true}""", token = "bad").status)
+
+            val clock = "/devices/{id}/timezone"
+            assertEquals(200, api.get(clock, "/devices/${Seed.D4SH}/timezone").status)
+            assertEquals(404, api.get(clock, "/devices/${Seed.CTW3}/timezone").status)
+            assertEquals(401, api.get(clock, "/devices/${Seed.D4SH}/timezone", token = "bad").status)
+            assertEquals(200, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":5.75}""").status)
+            assertEquals(200, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":null}""").status)
+            assertEquals(400, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{}""").status)
+            assertEquals(422, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":15}""").status)
+            assertEquals(422, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":true}""").status)
+            assertEquals(
+                415,
+                api.call(HttpMethod.Put, clock, "/devices/${Seed.D4SH}/timezone", "x", contentType = ContentType.Text.Plain).status,
+            )
+            assertEquals(404, api.put(clock, "/devices/99/timezone", """{"override":1}""").status)
+            assertEquals(401, api.put(clock, "/devices/${Seed.D4SH}/timezone", """{"override":1}""", token = "bad").status)
         }
 
     @Test

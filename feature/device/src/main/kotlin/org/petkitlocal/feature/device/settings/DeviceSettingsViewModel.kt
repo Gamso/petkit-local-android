@@ -21,13 +21,17 @@ import org.petkitlocal.core.domain.device.DeviceIdentity
 import org.petkitlocal.core.domain.device.DeviceSettingsPage
 import org.petkitlocal.core.domain.device.EntityWriteProblem
 import org.petkitlocal.core.domain.device.ObserveDeviceSettingsUseCase
+import org.petkitlocal.core.domain.device.ObserveDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
+import org.petkitlocal.core.domain.device.RefreshDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
+import org.petkitlocal.core.domain.device.SetDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.device.SettingGroup
 import org.petkitlocal.core.domain.devicepage.Hotspot
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
+import org.petkitlocal.core.domain.model.DeviceTimezone
 import org.petkitlocal.core.domain.model.Entity
 import org.petkitlocal.core.domain.model.EntityValue
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
@@ -63,6 +67,10 @@ data class DeviceSettingsUiState(
     val zone: ZoneId = ZoneId.systemDefault(),
     /** The serial number was just copied: its button says so for a moment. */
     val serialCopied: Boolean = false,
+    /** The offset the device keeps its clock in, once read (issue #131). */
+    val timezone: DeviceTimezone? = null,
+    /** The time zone editor, while open. */
+    val timezoneEditor: TimezoneEditorState? = null,
 )
 
 /**
@@ -80,6 +88,9 @@ class DeviceSettingsViewModel @Inject constructor(
     observeLiveUpdates: ObserveLiveUpdatesUseCase,
     runAction: RunDeviceActionUseCase,
     setEntityValue: SetEntityValueUseCase,
+    observeTimezone: ObserveDeviceTimezoneUseCase,
+    refreshTimezone: RefreshDeviceTimezoneUseCase,
+    setTimezone: SetDeviceTimezoneUseCase,
     clock: Clock,
 ) : ViewModel() {
     private val deviceId: Long = checkNotNull(savedStateHandle[DEVICE_ID_KEY])
@@ -99,13 +110,24 @@ class DeviceSettingsViewModel @Inject constructor(
     private val serialCopied = MutableStateFlow(false)
     private var copiedReset: Job? = null
 
+    /** The device's clock: its editor's actions are the route's to wire. */
+    internal val timezoneEditor = TimezoneEditorController(viewModelScope, deviceId, commands, setTimezone)
+
+    /** The device's clock and its editor, as one flow: [uiState] combines five at most. */
+    private val clockState = combine(observeTimezone(deviceId), timezoneEditor.open, ::Pair)
+
+    init {
+        // Read on every opening: the device may have reported a new zone since.
+        viewModelScope.launch { refreshTimezone(deviceId) }
+    }
+
     val uiState: StateFlow<DeviceSettingsUiState> = combine(
         snapshot,
         observeLiveUpdates(),
         editor.open,
-        commands.state,
-        serialCopied,
-    ) { snapshot, live, editing, commands, copied ->
+        combine(commands.state, serialCopied, ::Pair),
+        clockState,
+    ) { snapshot, live, editing, (commands, copied), (timezone, timezoneEditing) ->
         val page = snapshot?.page
         val device = page?.device
         DeviceSettingsUiState(
@@ -120,6 +142,8 @@ class DeviceSettingsViewModel @Inject constructor(
             commands = commands,
             zone = zone,
             serialCopied = copied,
+            timezone = timezone,
+            timezoneEditor = timezoneEditing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DeviceSettingsUiState(zone = zone))
 

@@ -111,7 +111,14 @@ screen).
   meals and drinks the same way.
 - **Bottom action sheet**: the model's actions (clean, level, deodorize…), from
   `DeviceDetail.actions`. Destructive ones ask for confirmation and send `confirm: true`.
-- Settings (gear): every settable entity, grouped, with the type-appropriate control.
+- Settings (gear): every settable entity, grouped, with the type-appropriate control. Facial
+  recognition (`ai_recognition`) is one of them, on a device that does it: petkit-local's own
+  setting, `delivered: local`.
+- Settings also hold the device's **clock** (`GET`/`PUT /devices/{id}/timezone`), once read: the
+  UTC offset it runs its schedules on and where it comes from (its zone with daylight saving, the
+  offset it gave at setup, or petkit-local's zone). Its editor chooses automatic, or a fixed offset
+  from UTC−12 to UTC+14 by quarter hours; the banner says how it went out, a refusal is said in
+  the editor. An accessory has no clock of its own.
 
 ### 4 · History
 - Week strip to pick a local day (arrows to the weeks before, never past today).

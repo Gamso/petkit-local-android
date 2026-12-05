@@ -112,10 +112,12 @@ private fun validationText(error: DomainError.Validation): String =
 
 /**
  * The 422 codes the app words itself, in the phone's language, rather than show the server's
- * English `message`: `on_battery`, a CTW3's mode while it runs on battery (`api/openapi.yaml`).
+ * English `message`: `on_battery`, a CTW3's mode while it runs on battery, and `invalid_timezone`
+ * (`api/openapi.yaml`).
  */
 private val VALIDATION_TEXTS: Map<String, Int> = mapOf(
     "on_battery" to R.string.device_error_on_battery,
+    "invalid_timezone" to R.string.device_error_invalid_timezone,
 )
 
 /** What is wrong with a value in an editor, said next to it. */

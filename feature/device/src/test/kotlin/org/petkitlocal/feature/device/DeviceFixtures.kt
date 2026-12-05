@@ -9,11 +9,13 @@ import org.petkitlocal.core.domain.home.HomeRules
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.DeviceFamily
+import org.petkitlocal.core.domain.model.DeviceTimezone
 import org.petkitlocal.core.domain.model.DeviceTransport
 import org.petkitlocal.core.domain.model.Entity
 import org.petkitlocal.core.domain.model.EntityCategory
 import org.petkitlocal.core.domain.model.EntityComponent
 import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.TimezoneSource
 import org.petkitlocal.core.domain.repository.CommandDelivery
 import org.petkitlocal.core.domain.video.LatestStill
 import org.petkitlocal.core.testing.Household
@@ -272,6 +274,7 @@ object DeviceFixtures {
         relay: Device? = null,
         puraAir: Device? = null,
         serialCopied: Boolean = false,
+        timezone: DeviceTimezone? = null,
     ): DeviceSettingsUiState {
         val page = DeviceSettingsRules.page(device, relay, puraAir)
         return DeviceSettingsUiState(
@@ -285,8 +288,15 @@ object DeviceFixtures {
             commands = commands,
             zone = zone,
             serialCopied = serialCopied,
+            timezone = timezone,
         )
     }
+
+    /** Automatic, from the zone the device reported. */
+    val paris = DeviceTimezone(effective = 1.0, fixed = null, zone = "Europe/Paris", source = TimezoneSource.DeviceZone)
+
+    /** Fixed by hand, on a quarter hour. */
+    val kathmandu = DeviceTimezone(effective = 5.75, fixed = 5.75, zone = "Europe/Paris", source = TimezoneSource.Fixed)
 
     val sent = CommandState(
         feedback = CommandFeedback(
