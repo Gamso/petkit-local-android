@@ -43,6 +43,8 @@
     <string name="device_help_hopper1_portions">Portions données par le réservoir 1 lors d\'un repas à la main.</string>
     <string name="device_help_hopper2_portions">Portions données par le réservoir 2 lors d\'un repas à la main.</string>
     <string name="device_help_food_warn">Prévient quand les croquettes viennent à manquer.</string>
+    <string name="device_help_surplus_level">Contrôle des restes : le distributeur peut retenir un repas programmé tant qu\'il reste autant de croquettes dans la gamelle. Les niveaux sont ceux de PetKit ; le repas sauté n\'est pas encore confirmé.</string>
+    <string name="device_help_voice_dispense">Joue un son au moment où un repas est servi, pour appeler l\'animal. Les messages parlés de l\'appareil sont sous Annonces vocales.</string>
     <string name="device_help_w5_power">Allume ou éteint la fontaine.</string>
     <string name="device_help_ctw3_power">Allume ou éteint la fontaine.</string>
     <string name="device_help_flow_mode">Comment l\'eau coule : en continu, par cycles ou à l\'approche d\'un animal.</string>

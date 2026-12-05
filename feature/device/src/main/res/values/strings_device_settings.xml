@@ -50,6 +50,8 @@
     <string name="device_help_hopper1_portions">Portions hopper 1 gives when you feed by hand.</string>
     <string name="device_help_hopper2_portions">Portions hopper 2 gives when you feed by hand.</string>
     <string name="device_help_food_warn">Warns when the food runs low.</string>
+    <string name="device_help_surplus_level">Leftover control: the feeder can hold back a scheduled meal while this much food is still in the bowl. The levels are PetKit\'s; the skipped meal itself is not confirmed yet.</string>
+    <string name="device_help_voice_dispense">Plays a sound when a meal is served, to call your pet. The device\'s own spoken messages are under Voice Prompt.</string>
     <string name="device_help_w5_power">Turns the fountain on or off.</string>
     <string name="device_help_ctw3_power">Turns the fountain on or off.</string>
     <string name="device_help_flow_mode">How the water runs: all the time, in cycles, or when a pet comes near.</string>
