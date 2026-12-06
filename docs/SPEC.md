@@ -110,7 +110,11 @@ screen).
   cleaning on its own are single rows with their symbol. The feeder and fountain pages list their
   meals and drinks the same way.
 - **Bottom action sheet**: the model's actions (clean, level, deodorize…), from
-  `DeviceDetail.actions`. Destructive ones ask for confirmation and send `confirm: true`.
+  `DeviceDetail.actions`. Destructive ones ask for confirmation and send `confirm: true`. An
+  action the server describes (`Action.description`, translated by key: Food Replenished only
+  acknowledges the food-low alert, issue #167) says so beside its button: under its name behind
+  More, under its button on a part's dialog and in the settings, and first in its confirmation.
+  A tile in the collapsed row has no room for it.
 - Settings (gear): every settable entity, grouped, with the type-appropriate control. Facial
   recognition (`ai_recognition`) is one of them, on a device that does it: petkit-local's own
   setting, `delivered: local`.

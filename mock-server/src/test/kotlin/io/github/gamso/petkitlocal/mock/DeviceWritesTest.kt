@@ -333,6 +333,23 @@ class DeviceWritesTest {
         }
 
     @Test
+    fun `food replenished says what it does, other actions have a null description`() =
+        mockTest { _, api ->
+            api.login()
+            val actions =
+                api
+                    .get("/devices/{id}", "/devices/${Seed.D4SH}")["device"]
+                    .jsonObject["actions"]!!
+                    .jsonArray
+                    .map { it.jsonObject }
+                    .associateBy { it["key"]!!.jsonPrimitive.content }
+            val described = actions.getValue("food_replenished")["description"]!!.jsonPrimitive
+            assertTrue(described.content.startsWith("Only acknowledges"))
+            // Written out as null, as the real server writes it.
+            assertEquals(JsonNull, actions.getValue("feed_hopper_1")["description"])
+        }
+
+    @Test
     fun `food replenished leaves an empty hopper empty, a feed from it fills it`() =
         mockTest { _, api ->
             api.login()

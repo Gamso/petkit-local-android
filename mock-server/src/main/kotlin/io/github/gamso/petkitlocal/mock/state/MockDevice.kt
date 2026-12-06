@@ -208,7 +208,7 @@ class MockDevice(
             accessories = s.accessories,
             serial = serial,
             entities = entities(),
-            actions = model.actions.map { ActionDto(it.key, it.name, it.destructive) },
+            actions = model.actions.map { ActionDto(it.key, it.name, it.destructive, it.description) },
         )
     }
 

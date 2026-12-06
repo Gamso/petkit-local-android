@@ -16,12 +16,14 @@ import java.time.DayOfWeek
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
+import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.testing.ScreenshotVariant
 import org.petkitlocal.core.ui.PreviewImages
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.DeviceNavigation
 import org.petkitlocal.feature.device.common.LiveCardUi
 import org.petkitlocal.feature.device.common.RecentClipsUi
+import org.petkitlocal.feature.device.litter.HotspotDialogContent
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -30,7 +32,8 @@ import org.robolectric.annotation.GraphicsMode
  * The feeder page in light/dark x EN/FR, the busiest state (the dual hopper, paused, offline)
  * also at 130 %: a single hopper with its plan and a one-off feed, the dual one; the weekly plan's
  * week and day, a meal's sheet with its problem, "apply to other days", and the serve sheet now
- * and for later (issue #128).
+ * and for later (issue #128); the dual hopper's sheet expanded and the food pill's dialog, where
+ * Food Replenished says what it does (issue #167).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,6 +60,26 @@ class FeederScreenshotTest(private val variant: ScreenshotVariant) {
     fun dualHopper2() {
         if (variant.fontScale != 1f) return
         capture("feeder_dual_hopper_2") { PreviewImages { Screen(FeederFixtures.dualHopper2) } }
+    }
+
+    /** The Dual-Hopper's sheet expanded: Food Replenished says what it really does (issue #167). */
+    @Test
+    @Config(qualifiers = "w360dp-h2800dp-xhdpi", sdk = [36])
+    fun dualSheet() {
+        if (variant.fontScale != 1f) return
+        capture("feeder_dual_sheet") { PreviewImages { Screen(FeederFixtures.dualHopper2, expanded = true) } }
+    }
+
+    /** The food pill's dialog on a single hopper, Food Replenished with what it does under it. */
+    @Test
+    fun foodHotspot() {
+        if (variant.fontScale != 1f) return
+        val hotspot = FeederFixtures.single.page!!.hotspots.first { it.part == DevicePart.Food }
+        capture("feeder_food_hotspot") {
+            Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
+                HotspotDialogContent(hotspot, sending = emptySet(), onAction = {}, onDismiss = {})
+            }
+        }
     }
 
     @Test
@@ -117,8 +140,19 @@ class FeederScreenshotTest(private val variant: ScreenshotVariant) {
     }
 
     @Composable
-    private fun Screen(state: FeederUiState, clips: RecentClipsUi? = null, live: LiveCardUi = LiveCardUi()) =
-        FeederScreen(state, DeviceNavigation(), FeederCallbacks(), clips = clips, live = live)
+    private fun Screen(
+        state: FeederUiState,
+        clips: RecentClipsUi? = null,
+        live: LiveCardUi = LiveCardUi(),
+        expanded: Boolean = false,
+    ) = FeederScreen(
+        state,
+        DeviceNavigation(),
+        FeederCallbacks(),
+        initiallyExpanded = expanded,
+        clips = clips,
+        live = live,
+    )
 
     private fun capture(name: String, content: @Composable () -> Unit) {
         captureRoboImage(

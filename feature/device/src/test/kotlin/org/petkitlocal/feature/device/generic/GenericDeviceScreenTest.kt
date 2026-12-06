@@ -273,6 +273,16 @@ class GenericDeviceScreenTest {
     }
 
     @Test
+    fun `a destructive action the server describes says what it does before what cannot be undone`() {
+        // A key this app has no translation for: the server's own words.
+        val described = DeviceFixtures.drain.copy(description = "Empties the tank into the tray.")
+        show(DeviceFixtures.generic(commands = DeviceFixtures.sent.copy(confirming = described)))
+
+        compose.onNodeWithText("Empties the tank into the tray.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("This cannot be undone", substring = true).assertIsDisplayed()
+    }
+
+    @Test
     fun `the confirm button names the action`() {
         // The dialog's button, not the sheet's button of the same name.
         show(DeviceFixtures.generic(commands = DeviceFixtures.sent.copy(confirming = DeviceFixtures.drain)))

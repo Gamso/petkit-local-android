@@ -85,6 +85,27 @@ class RepositoriesTest {
     }
 
     @Test
+    fun `an action keeps its description, and has none when the server sends null or nothing`() = runTest {
+        val described = """{"key":"cleaning_start","name":"Clean","destructive":false,"description":"Only cleans."}"""
+        val nullDescription = """{"key":"reset","name":"Reset","destructive":true,"description":null}"""
+        server.on("devices", """{"devices":[${summary(1002, "litter_box")},${summary(1003, "litter_box")}]}""")
+        server.on(
+            "devices/1002",
+            detail(1002, "litter_box")
+                .replace("""{"key":"cleaning_start","name":"Clean","destructive":false}""", described)
+                .replace("""{"key":"reset","name":"Reset","destructive":true}""", nullDescription),
+        )
+        // A server older than the field sends none.
+        server.on("devices/1003", detail(1003, "litter_box"))
+
+        devices.refresh()
+
+        val (current, older) = devices.observeDevices().first()
+        assertEquals(listOf("Only cleans.", null), current.actions.map { it.description })
+        assertEquals(listOf(null, null), older.actions.map { it.description })
+    }
+
+    @Test
     fun `a device is named by its generation, and by its model from a server that does not send one`() = runTest {
         val named = """"model":"Pura Max","model_name":"Pura Max 2","generation":2,"""
         server.on(

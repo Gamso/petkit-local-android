@@ -62,8 +62,9 @@ abstract class PetkitDatabase : RoomDatabase() {
          * 10: devices keep whether they can be talked through. First released (v0.1.0).
          * 11: devices keep whether they recognise pets by their face, and pets their face photos
          *     (managing pets from the app).
+         * 12: actions keep their description (what Food Replenished really does).
          */
-        const val VERSION = 11
+        const val VERSION = 12
 
         /** The oldest schema an installed app may hold: the first released one (v0.1.0). */
         const val OLDEST_SUPPORTED_VERSION = 10
@@ -81,8 +82,18 @@ abstract class PetkitDatabase : RoomDatabase() {
             "ALTER TABLE pets ADD COLUMN faces_json TEXT NOT NULL DEFAULT '[]'",
         )
 
+        /**
+         * 11 to 12: one nullable column. An action reads as having no description until the next
+         * refresh or `hello` brings it.
+         */
+        val MIGRATION_11_12: Migration = SqlMigration(
+            11,
+            12,
+            "ALTER TABLE device_actions ADD COLUMN description TEXT",
+        )
+
         /** Every step from a supported version to the next one. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_10_11)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_10_11, MIGRATION_11_12)
     }
 }
 

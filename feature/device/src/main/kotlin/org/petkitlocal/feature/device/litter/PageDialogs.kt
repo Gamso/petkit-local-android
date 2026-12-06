@@ -25,6 +25,7 @@ import org.petkitlocal.core.domain.model.Entity
 import org.petkitlocal.core.domain.model.EntityComponent
 import org.petkitlocal.core.ui.rememberServerLabels
 import org.petkitlocal.feature.device.R
+import org.petkitlocal.feature.device.common.ActionDescription
 import org.petkitlocal.feature.device.common.DeviceTestTags
 import org.petkitlocal.feature.device.common.actionIcon
 import org.petkitlocal.feature.device.common.entityValueText
@@ -101,6 +102,7 @@ internal fun HotspotDialogContent(
                     enabled = action.key !in sending,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                ActionDescription(action, labels = labels)
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs, Alignment.End),

@@ -1,5 +1,5 @@
 {
- "source": "7512f93f118152180988718b54c79c32ed4929a4",
+ "source": "5e77cc7f99612987813b296c81cd53fb46b52887",
  "models": {
   "t3": {
    "type": "t3",
@@ -5022,7 +5022,8 @@
     {
      "key": "food_replenished",
      "name": "Food Replenished",
-     "destructive": false
+     "destructive": false,
+     "description": "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it dispenses its full portion: refilling and pressing this does not clear it."
     },
     {
      "key": "reset_desiccant",
@@ -5497,7 +5498,8 @@
     {
      "key": "food_replenished",
      "name": "Food Replenished",
-     "destructive": false
+     "destructive": false,
+     "description": "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it dispenses its full portion: refilling and pressing this does not clear it."
     },
     {
      "key": "feed_hopper_1",
@@ -6258,7 +6260,8 @@
     {
      "key": "food_replenished",
      "name": "Food Replenished",
-     "destructive": false
+     "destructive": false,
+     "description": "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it dispenses its full portion: refilling and pressing this does not clear it."
     },
     {
      "key": "play_sound",
@@ -7200,7 +7203,8 @@
     {
      "key": "food_replenished",
      "name": "Food Replenished",
-     "destructive": false
+     "destructive": false,
+     "description": "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it dispenses its full portion: refilling and pressing this does not clear it."
     },
     {
      "key": "play_sound",

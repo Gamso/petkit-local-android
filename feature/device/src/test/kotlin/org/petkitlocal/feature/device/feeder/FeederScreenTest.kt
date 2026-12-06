@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasStateDescription
@@ -28,6 +29,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
+import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.domain.model.Portions
 import org.petkitlocal.core.testing.Household
@@ -282,6 +284,36 @@ class FeederScreenTest {
 
         // Feed goes to the ViewModel, which feeds now with the feeder's own portions.
         assertEquals(listOf("action:feed", "edit", "serve:true", "history:2001"), calls)
+    }
+
+    @Test
+    fun `behind More, Food Replenished says what it really does, read with its name`() {
+        // A camera feeder has no pills: Food Replenished is behind More, with what it does.
+        show(FeederFixtures.eating())
+        compose.onNodeWithTag(DeviceTestTags.SHEET_MORE).performClick()
+        compose.onNodeWithTag(DeviceTestTags.actionDescription("food_replenished"), useUnmergedTree = true)
+            .assertTextContains("Only acknowledges the food-low alert", substring = true)
+        // TalkBack reads it with the row's name, and a tap still sends the action.
+        compose.onNode(
+            hasText("Food Replenished") and hasText("Only acknowledges", substring = true) and hasClickAction(),
+        ).performClick()
+        // Feed, which the server does not describe, has no line of its own.
+        compose.onNodeWithTag(DeviceTestTags.actionDescription("feed"), useUnmergedTree = true).assertDoesNotExist()
+        assertEquals(listOf("action:food_replenished"), calls)
+    }
+
+    @Test
+    fun `the food pill's dialog says what Food Replenished does under its button`() {
+        show(FeederFixtures.single.copy(openPart = DevicePart.Food))
+
+        compose.onNodeWithTag(DeviceTestTags.actionDescription("food_replenished"))
+            .assertTextContains("serves its full portion", substring = true)
+        // The dialog's button, not the sheet's tile of the same name (a Solo keeps it in view).
+        compose.onNode(
+            hasText("Food Replenished") and hasClickAction() and
+                !hasAnyAncestor(hasTestTag(DeviceTestTags.ACTION_SHEET)),
+        ).performClick()
+        assertEquals(listOf("action:food_replenished"), calls)
     }
 
     @Test

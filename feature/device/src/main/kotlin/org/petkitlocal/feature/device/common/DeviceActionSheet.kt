@@ -412,7 +412,10 @@ private const val MIN_LABEL_SCALE = 0.6f
 private const val LABEL_SCALE_STEP = 0.05f
 private const val MAX_LABEL_LINES = 3
 
-/** The other actions, one per line; destructive ones are marked and still confirmed. */
+/**
+ * The other actions, one per line, each with what it really does when the server says;
+ * destructive ones are marked and still confirmed.
+ */
 @Composable
 private fun MoreList(actions: List<DeviceAction>, labels: ServerLabels, onAction: (DeviceAction) -> Unit) {
     val colors = PkTheme.colors
@@ -454,6 +457,7 @@ private fun MoreList(actions: List<DeviceAction>, labels: ServerLabels, onAction
                 Spacer(Modifier.width(PkTheme.spacing.s))
                 Column(Modifier.weight(1f)) {
                     Text(labels.action(action.key, action.name), style = PkTheme.typography.bodyLarge)
+                    ActionDescription(action, labels = labels)
                     if (action.destructive) {
                         Text(
                             stringResource(R.string.device_actions_confirmed),

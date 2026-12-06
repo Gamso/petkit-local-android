@@ -37,6 +37,21 @@ class ServerLabelsTest {
 
     @Test
     @Config(qualifiers = "fr")
+    fun `an action's description is found by key, only when the server sends one`() {
+        val served = "Only acknowledges the food-low alert; it does not reset the food level."
+        assertTrue(labels.actionDescription("food_replenished", served)!!.startsWith("Acquitte seulement"))
+        assertEquals(null, labels.actionDescription("food_replenished", null))
+        assertEquals("Does something new.", labels.actionDescription("brand_new", "Does something new."))
+    }
+
+    @Test
+    fun `in English, Food Replenished says a full feed is what clears an empty hopper`() {
+        val description = labels.actionDescription("food_replenished", "server text")!!
+        assertTrue(description.startsWith("Only acknowledges the food-low alert"))
+    }
+
+    @Test
+    @Config(qualifiers = "fr")
     fun `an unknown key shows the server's text, never a blank or a crash`() {
         assertEquals("Hall: Dump", labels.entity("hall_dump", "Hall: Dump"))
         assertEquals("Brand new", labels.action("brand_new", "Brand new"))
@@ -50,10 +65,11 @@ class ServerLabelsTest {
     @Test
     @Config(qualifiers = "fr")
     fun `every keyed label resolves to a non-blank text`() {
-        val maps = listOf(EntityLabels, ActionLabels, OptionLabels, FilterLabels, EventKindLabels)
+        val maps =
+            listOf(EntityLabels, ActionLabels, ActionDescriptionLabels, OptionLabels, FilterLabels, EventKindLabels)
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         maps.forEach { map -> map.forEach { (key, id) -> assertTrue(key, resources.getString(id).isNotBlank()) } }
-        assertEquals(267, maps.sumOf { it.size })
+        assertEquals(268, maps.sumOf { it.size })
         EntityOptionLabels.forEach { (entity, options) ->
             options.forEach { (option, id) -> assertTrue("$entity $option", resources.getString(id).isNotBlank()) }
         }

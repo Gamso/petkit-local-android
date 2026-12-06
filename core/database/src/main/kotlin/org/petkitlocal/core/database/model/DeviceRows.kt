@@ -100,6 +100,8 @@ data class ActionRow(
     val position: Int,
     val name: String,
     val destructive: Boolean,
+    /** `Action.description`: null for most actions. */
+    val description: String? = null,
 )
 
 /** A device with its entities and actions, in no particular order: sort them by `position`. */

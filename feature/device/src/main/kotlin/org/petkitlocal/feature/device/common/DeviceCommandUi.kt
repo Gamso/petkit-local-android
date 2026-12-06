@@ -74,14 +74,36 @@ private val ACTION_ICON_PREFIXES: List<Pair<String, ImageVector>> = listOf(
  */
 @Composable
 fun ActionConfirmation(action: DeviceAction, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val name = rememberServerLabels().action(action.key, action.name)
+    val labels = rememberServerLabels()
+    val name = labels.action(action.key, action.name)
+    val confirm = stringResource(R.string.device_confirm_message)
     PkConfirmDialog(
         title = stringResource(R.string.device_confirm_title, name),
-        message = stringResource(R.string.device_confirm_message),
+        // What the action really does, when the server says, before what cannot be undone.
+        message = labels.actionDescription(action.key, action.description)?.let { "$it\n\n$confirm" } ?: confirm,
         confirmLabel = name,
         onConfirm = onConfirm,
         onDismiss = onDismiss,
         armDelayMillis = CONFIRM_ARM_MS,
+    )
+}
+
+/**
+ * What [action] really does, beside its button, where the server says its name promises more
+ * (`food_replenished` only acknowledges the food-low alert); nothing for most actions.
+ */
+@Composable
+fun ActionDescription(
+    action: DeviceAction,
+    modifier: Modifier = Modifier,
+    labels: ServerLabels = rememberServerLabels(),
+) {
+    val description = labels.actionDescription(action.key, action.description) ?: return
+    Text(
+        description,
+        style = PkTheme.typography.bodyMedium,
+        color = PkTheme.colors.onSurfaceMuted,
+        modifier = modifier.testTag(DeviceTestTags.actionDescription(action.key)),
     )
 }
 

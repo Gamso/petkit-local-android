@@ -215,6 +215,11 @@ internal val ActionLabels: Map<String, Int> = mapOf(
     "resume" to R.string.server_action_resume,
 )
 
+/** `Action.key` to its description: only the actions petkit-local describes (`ha/entities/buttons.py`). */
+internal val ActionDescriptionLabels: Map<String, Int> = mapOf(
+    "food_replenished" to R.string.server_action_description_food_replenished,
+)
+
 /**
  * The options one select names its own way, by `Entity.key` then option: a CTW3's `ctw3_mode`
  * keeps the keys `normal` and `smart`, which PetKit's app calls Continuous and Intermittent, and
