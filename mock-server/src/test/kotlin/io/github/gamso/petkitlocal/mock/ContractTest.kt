@@ -10,6 +10,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
@@ -264,8 +265,12 @@ class ContractTest {
             assertEquals(200, api.get("/timeline/{event_id}", "/timeline/$firstId").status)
             assertEquals(404, api.get("/timeline/{event_id}", "/timeline/1").status)
 
-            val withMedia = items.map { it.jsonObject }.first { it["media"] !is kotlinx.serialization.json.JsonNull }
-            val media = withMedia["media"]!!.jsonObject
+            // A card with a clip: a pet that only appeared has a snapshot and no highlight, and
+            // which card is newest depends on the time of day the household was seeded at.
+            val media =
+                items
+                    .mapNotNull { it.jsonObject["media"] as? JsonObject }
+                    .first { it["highlight"] !is JsonNull }
             val snapshot = media["snapshot"]!!.jsonPrimitive.content.removePrefix("/app/v1")
             val thumb = media["thumbnail"]!!.jsonPrimitive.content.removePrefix("/app/v1")
             val clip = media["highlight"]!!.jsonPrimitive.content.removePrefix("/app/v1")
