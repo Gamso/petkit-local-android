@@ -89,7 +89,7 @@ class HistoryScreenTest {
 
         val node = compose.onNodeWithTag(HistoryTestTags.time(12), useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+        val _ = node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
 
         val layout = layouts.single()
         assertTrue(layout.layoutInput.text.text, layout.layoutInput.text.text.endsWith("M"))

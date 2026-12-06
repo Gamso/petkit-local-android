@@ -62,7 +62,7 @@ class AudioRecordMicrophone @Inject constructor() : Microphone {
                 if (read > 0) emit(buffer.copyOf(read))
             }
         } finally {
-            runCatching { recorder.stop() }
+            val _ = runCatching { recorder.stop() }
             recorder.release()
         }
     }.flowOn(Dispatchers.IO)
