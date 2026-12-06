@@ -56,7 +56,7 @@ class NotifySocketTest {
 
     private suspend fun DefaultClientWebSocketSession.closeCode(): Short? =
         withTimeout(5000) {
-            runCatching { while (true) incoming.receive() }
+            val _ = runCatching { while (true) incoming.receive() }
             closeReason.await()?.code
         }
 

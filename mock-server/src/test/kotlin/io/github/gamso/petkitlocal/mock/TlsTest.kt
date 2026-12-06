@@ -43,12 +43,13 @@ class TlsTest {
                 thread(isDaemon = true) {
                     socket.use {
                         // The request's head, up to its blank line; the answer does not depend on it.
-                        it
-                            .getInputStream()
-                            .bufferedReader()
-                            .lineSequence()
-                            .takeWhile { line -> line.isNotEmpty() }
-                            .count()
+                        val _ =
+                            it
+                                .getInputStream()
+                                .bufferedReader()
+                                .lineSequence()
+                                .takeWhile { line -> line.isNotEmpty() }
+                                .count()
                         it.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray())
                     }
                 }

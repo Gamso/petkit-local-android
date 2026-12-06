@@ -354,7 +354,7 @@ class Seed(
         if (sofar < MIN_DAY_SO_FAR) return
 
         fun t(fraction: Double) = start + sofar * fraction
-        listOf(
+        listOf<Pair<Double, () -> Unit>>(
             t(0.30) to { world.feedCard(dev(D4), t(0.30), FeedSource.APP, 1) },
             t(0.55) to { world.feedCard(dev(D4), t(0.55), FeedSource.SCHEDULE, 1, failure = "nothing dispensed") },
             t(0.35) to { world.feedCard(dev(D4H), t(0.35), FeedSource.APP, 2) },
@@ -366,7 +366,7 @@ class Seed(
             t(0.45) to { world.eatingCard(dev(D4H), t(0.45), 40, null) },
             t(0.42) to { world.eatingCard(dev(D4SH), t(0.42), 120, 2) },
             t(0.70) to { world.eatingCard(dev(D4SH), t(0.70), 55, null) },
-        ).forEach { (ts, play) -> at(ts) { play() } }
+        ).forEach { (ts, play) -> at(ts, play) }
     }
 
     /** What the latest history leaves on each device's sensors. */
