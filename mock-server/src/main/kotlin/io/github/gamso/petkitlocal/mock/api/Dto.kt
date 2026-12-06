@@ -173,6 +173,8 @@ data class ActionDto(
     val key: String,
     val name: String,
     val destructive: Boolean,
+    /** What the button really does, where its name promises more (`food_replenished`); else null. */
+    val description: String? = null,
 )
 
 @Serializable

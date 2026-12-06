@@ -55,8 +55,11 @@ def model(codename: str) -> dict:
                if getattr(e, "readonly_options", None) else {}),
         } for e in entities if e.component in VALUE_COMPONENTS],
         # Destructive last, as the real server orders them.
+        # `description` only on the actions that have one (`food_replenished`).
         "actions": sorted(({"key": e.key, "name": e.name,
-                            "destructive": e.key in DESTRUCTIVE_ACTIONS} for e in actions),
+                            "destructive": e.key in DESTRUCTIVE_ACTIONS,
+                            **({"description": e.description} if e.description else {})}
+                           for e in actions),
                           key=lambda a: a["destructive"]),
     }
 

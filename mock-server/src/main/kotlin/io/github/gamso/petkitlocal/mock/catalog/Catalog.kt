@@ -76,4 +76,6 @@ data class ActionDef(
     val key: String,
     val name: String,
     val destructive: Boolean,
+    /** Only on the actions petkit-local describes (`food_replenished`). */
+    val description: String? = null,
 )
