@@ -36,10 +36,16 @@ import org.petkitlocal.core.testing.Household.withClips
  * household's clock says 10:00 on a Sunday.
  */
 object FeederFixtures {
+    /** petkit-local's own text (`ha/entities/buttons.py`), as the mock serves it. */
+    const val FOOD_REPLENISHED_DESCRIPTION =
+        "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports " +
+            "each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it " +
+            "dispenses its full portion: refilling and pressing this does not clear it."
+
     private fun feederActions(vararg extra: String) = listOf(
         DeviceAction("feed", "Feed", false),
         DeviceAction("cancel_manual_feed", "Cancel Manual Feed", false),
-        DeviceAction("food_replenished", "Food Replenished", false),
+        DeviceAction("food_replenished", "Food Replenished", false, description = FOOD_REPLENISHED_DESCRIPTION),
     ) + extra.map { DeviceAction(it, it, false) } + DeviceAction("reset_desiccant", "Reset Desiccant", true)
 
     val solo: Device = Household.device(

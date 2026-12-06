@@ -48,6 +48,7 @@ import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.ui.rememberServerLabels
 import org.petkitlocal.feature.device.R
+import org.petkitlocal.feature.device.common.ActionDescription
 import org.petkitlocal.feature.device.common.DeviceSectionTitle
 import org.petkitlocal.feature.device.common.DeviceTestTags
 import org.petkitlocal.feature.device.common.actionIcon
@@ -272,6 +273,8 @@ private fun ConsumableRow(hotspot: Hotspot, via: String?, sending: Set<String>, 
             )
         }
         hotspot.actions.forEach { action ->
+            // What the button really does, read before it (the button sits at the end).
+            ActionDescription(action, labels = labels, modifier = Modifier.padding(bottom = PkTheme.spacing.xs))
             PkButton(
                 labels.action(action.key, action.name),
                 onClick = { onAction(action) },

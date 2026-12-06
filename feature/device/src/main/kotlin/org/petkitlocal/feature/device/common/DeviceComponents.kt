@@ -303,6 +303,9 @@ object DeviceTestTags {
 
     fun consumableAction(key: String): String = "device:settings:consumable-action:$key"
 
+    /** What an action really does, beside its button ([ActionDescription]). */
+    fun actionDescription(key: String): String = "device:action-description:$key"
+
     fun entity(key: String): String = "device:entity:$key"
 
     fun option(value: String): String = "device:option:$value"

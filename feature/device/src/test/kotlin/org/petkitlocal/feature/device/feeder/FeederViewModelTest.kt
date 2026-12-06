@@ -23,6 +23,7 @@ import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
 import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
+import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
 import org.petkitlocal.core.domain.feeder.EatingEpisode
 import org.petkitlocal.core.domain.feeder.EatingStats
@@ -97,6 +98,22 @@ class FeederViewModelTest {
         assertEquals(LocalTime.of(12, 0), page.nextMeal?.at?.atZone(Household.zone)?.toLocalTime())
         assertEquals(listOf("d_1"), page.deferredFeeds?.map { it.id })
         assertFalse(viewModel.uiState.value.refreshing)
+    }
+
+    @Test
+    fun `the food pill offers Food Replenished with what it really does`() = runTest(main.dispatcher) {
+        val viewModel = open(2001)
+
+        viewModel.onHotspot(DevicePart.Food)
+        advanceUntilIdle()
+
+        val replenished = viewModel.uiState.value.openHotspot!!.actions.single()
+        assertEquals("food_replenished", replenished.key)
+        assertEquals(FeederFixtures.FOOD_REPLENISHED_DESCRIPTION, replenished.description)
+        // And still sent at once: it is not destructive.
+        viewModel.onAction(replenished)
+        advanceUntilIdle()
+        assertEquals(listOf(FakeDeviceCommandRepository.Action(2001, "food_replenished", false)), commands.actions)
     }
 
     @Test
