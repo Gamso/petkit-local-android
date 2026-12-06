@@ -2,15 +2,15 @@
 # not part of the app's. Versions shared with the app (Kotlin, kotlinx, JUnit, ktlint, detekt)
 # are kept equal to gradle/libs.versions.toml at the repo root.
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
-ktor = "3.6.1"
+ktor = "3.6.2"
 logback = "1.6.8"
 junit-bom = "6.1.3"
 json-schema-validator = "3.0.9"
 jackson3 = "3.3.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 ktlint-cli = "1.8.0"
 ktlint-gradle = "14.2.0"
 

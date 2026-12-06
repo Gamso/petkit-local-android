@@ -219,7 +219,7 @@ private fun storedText(
     }
 }
 
-private val RANGE = Regex("^\\d{1,2}:\\d{2}-\\d{1,2}:\\d{2}$")
+private val RANGE = Regex("""^\d{1,2}:\d{2}-\d{1,2}:\d{2}$""")
 
 private fun rangeTimesValid(range: String) = range.split("-").all { parseTimeOfDay(it) != null }
 

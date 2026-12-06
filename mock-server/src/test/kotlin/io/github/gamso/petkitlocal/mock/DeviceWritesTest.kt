@@ -79,10 +79,10 @@ class DeviceWritesTest {
                     .set(
                         Seed.T4,
                         "cleaning_schedule",
-                        "\"[{\\\"id\\\":1,\\\"repeats\\\":\\\"1,7\\\",\\\"time\\\":120,\\\"type\\\":0}]\"",
+                        """"[{\"id\":1,\"repeats\":\"1,7\",\"time\":120,\"type\":0}]"""",
                     ).status,
             )
-            assertEquals("refused", api.set(Seed.T4, "cleaning_schedule", "\"[{\\\"time\\\":5000}]\"").error)
+            assertEquals("refused", api.set(Seed.T4, "cleaning_schedule", """"[{\"time\":5000}]"""").error)
             // read-only
             assertEquals("not_settable", api.set(Seed.T4, "litter_weight", "1").error)
         }

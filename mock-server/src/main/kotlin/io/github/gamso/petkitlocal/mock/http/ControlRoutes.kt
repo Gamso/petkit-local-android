@@ -218,7 +218,7 @@ private fun Route.accessoryControl(world: World) {
             val device = world.controlDevice(call)
             if (!device.isAccessory) throw ApiException(400, "bad_request", "only a Bluetooth accessory has a pairing secret")
             val body = call.jsonBody()
-            if ("secret" !in body) throw ApiException(400, "bad_request", "send {\"secret\": \"<16 hex>\" | null}")
+            if ("secret" !in body) throw ApiException(400, "bad_request", """send {"secret": "<16 hex>" | null}""")
             val secret = body.str("secret")
             if (secret == null && body["secret"] !is JsonNull) throw ApiException(400, "bad_request", "secret is a string or null")
             synchronized(world.lock) { device.bleSecret = secret }
@@ -399,7 +399,7 @@ private fun Route.sessionControl(world: World) {
     }
     post("/notifications") {
         val body = call.jsonBody()
-        val kind = body.str("kind") ?: throw ApiException(400, "bad_request", "send {\"kind\": \"toilet\", ...}")
+        val kind = body.str("kind") ?: throw ApiException(400, "bad_request", """send {"kind": "toilet", ...}""")
         val message =
             PushMessage(
                 kind = kind,
