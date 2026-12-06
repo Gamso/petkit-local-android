@@ -118,7 +118,7 @@ private suspend fun DefaultWebSocketServerSession.liveSocket(world: World) {
         for (frame in incoming) {
             if (frame !is Frame.Text) continue
             if (requested || !isMseRequest(frame.readText())) {
-                viewer.text(LiveHub.errorMessage("send one {\"type\":\"mse\",\"value\":\"<codecs>\"} request"))
+                viewer.text(LiveHub.errorMessage("""send one {"type":"mse","value":"<codecs>"} request"""))
             } else {
                 requested = true
                 start(hub, viewer)

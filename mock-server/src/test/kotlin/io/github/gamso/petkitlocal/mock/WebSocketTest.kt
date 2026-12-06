@@ -31,7 +31,7 @@ class WebSocketTest {
     private suspend fun DefaultClientWebSocketSession.closeCode(): Short? =
         withTimeout(5000) {
             // Drain until the server's close arrives.
-            runCatching { while (true) incoming.receive() }
+            val _ = runCatching { while (true) incoming.receive() }
             closeReason.await()?.code
         }
 
