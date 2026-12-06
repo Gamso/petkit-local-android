@@ -25,6 +25,10 @@ style:
   # Request validators refuse each bad field with its own API error, as petkit-local's do.
   ThrowsCount:
     max: 12
+  # Active by default since detekt 2.0.0-alpha.7. Line breaks stay escaped: a raw string cannot
+  # hold a CR, and an HTTP request or a multi-line failure message reads better on one line.
+  StringShouldBeRawString:
+    ignoredCharacters: ['\n', '\r']
 exceptions:
   # Request parsing turns a library's parse failure into the API's own error code on purpose
   # (`bad_parameter`, `invalid_feed`): the original exception is the detail, the code is the answer.
