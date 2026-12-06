@@ -15,12 +15,20 @@ import org.petkitlocal.core.domain.activity.StepLabel
  *
  * Usable outside Compose too (notifications build their text with it), from any [Resources].
  */
+@Suppress("TooManyFunctions") // One per kind of label the server sends, each found by its own key.
 class ServerLabels(private val resources: Resources) {
     /** `Entity.name`, by `Entity.key`. */
     fun entity(key: String, serverName: String): String = translate(EntityLabels, key, serverName)
 
     /** `Action.name`, by `Action.key`. */
     fun action(key: String, serverName: String): String = translate(ActionLabels, key, serverName)
+
+    /**
+     * `Action.description`, by `Action.key`: null when the server sends none, so the app never
+     * describes an action the server does not.
+     */
+    fun actionDescription(key: String, serverDescription: String?): String? =
+        serverDescription?.let { translate(ActionDescriptionLabels, key, it) }
 
     /**
      * A select's option or a sensor's `display` text, which is its own key: named as the select
