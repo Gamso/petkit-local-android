@@ -231,7 +231,7 @@ class SchemaContractTest {
     fun `unknown fields are ignored, as adding one is a compatible change`() {
         val sample = SampleBuilder.build(schemaShape("DeviceSummary"), nulls = false) as JsonObject
         val extended = JsonObject(sample + ("added_in_a_later_server" to JsonPrimitive(1)))
-        PetkitJson.decodeFromJsonElement(DeviceSummaryDto.serializer(), extended)
+        val _ = PetkitJson.decodeFromJsonElement(DeviceSummaryDto.serializer(), extended)
     }
 
     @Test

@@ -407,7 +407,7 @@ class FeederScreenTest {
         compose.onNodeWithText("Choose at least one portion.").assertExists()
         compose.onNodeWithTag(FeederTestTags.wheel("Hopper 1"))
             .assert(hasStateDescription("0 portions"))
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(2f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(2f) }
         compose.onNodeWithTag(FeederTestTags.MEAL_OK).performClick()
         compose.onNodeWithTag(FeederTestTags.MEAL_DELETE).performClick()
 
@@ -466,7 +466,7 @@ class FeederScreenTest {
         compose.onNodeWithText("This time has passed: pick a later one.").assertExists()
         compose.onNodeWithText("Choose at least one portion.").assertExists()
         compose.onNodeWithTag(FeederTestTags.wheel("Hopper 2"))
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(3f) }
+            .performSemanticsAction(SemanticsActions.SetProgress) { val _ = it(3f) }
         compose.onNodeWithText("Now").performClick()
         compose.onNodeWithTag(FeederTestTags.SAVE).assert(hasText("Schedule")).performClick()
 

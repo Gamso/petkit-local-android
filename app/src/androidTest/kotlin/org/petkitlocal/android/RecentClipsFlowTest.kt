@@ -123,7 +123,7 @@ class RecentClipsFlowTest {
         val hidden = fetchSemanticsNode().boundsInRoot.bottom - sheet.boundsInRoot.top
         if (hidden > 0f) {
             compose.onNodeWithTag(PageTestTags.LIST)
-                .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, hidden) }
+                .performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> val _ = scrollBy(0f, hidden) }
         }
         return this
     }
