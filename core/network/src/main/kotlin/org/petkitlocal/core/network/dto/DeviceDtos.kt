@@ -205,6 +205,11 @@ data class ActionDto(
     @SerialName("name") val name: String,
     /** Cannot be undone: confirm with the user, then send `ActionRequestDto(confirm = true)`. */
     @SerialName("destructive") val destructive: Boolean,
+    /**
+     * What the button really does, in English, where its name promises more (`food_replenished`);
+     * null for most actions, and absent from a server older than the field.
+     */
+    @SerialName("description") val description: String? = null,
 )
 
 /** `ActionRequest`. `confirm` is required, and true, for a destructive action. */

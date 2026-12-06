@@ -74,6 +74,30 @@ class PetkitDatabaseMigrationTest {
     }
 
     @Test
+    fun `11 to 12 keeps a device's actions, without a description`() {
+        helper.createDatabase(11).apply {
+            execSQL(
+                "INSERT INTO devices (id, position, type, model, model_name, generation, kind, online, " +
+                    "transport, last_seen, firmware, is_camera, serial, connection, parent_id, accessories_json, " +
+                    "talk, supports_ai) VALUES (3, 0, 'd4sh', 'YumShare Dual-Hopper', 'YumShare Dual-Hopper', " +
+                    "NULL, 'feeder', 1, 'mqtt', NULL, NULL, 1, NULL, 'wifi', NULL, '[]', 'unsupported', 0)",
+            )
+            execSQL(
+                "INSERT INTO device_actions (device_id, key, position, name, destructive) " +
+                    "VALUES (3, 'food_replenished', 0, 'Food Replenished', 0)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(12, listOf(PetkitDatabase.MIGRATION_11_12)).apply {
+            prepare("SELECT key, description IS NULL FROM device_actions").use { statement ->
+                statement.step()
+                assertEquals(listOf("food_replenished", 1L), listOf(statement.getText(0), statement.getLong(1)))
+            }
+            close()
+        }
+    }
+
+    @Test
     fun `the oldest supported database keeps its data when the app opens it`() = runTest {
         helper.createDatabase(PetkitDatabase.OLDEST_SUPPORTED_VERSION).apply {
             execSQL(

@@ -122,6 +122,7 @@ internal fun DeviceDetailDto.toDetailRows() = DeviceDetailRows(
             position = index,
             name = action.name,
             destructive = action.destructive,
+            description = action.description,
         )
     },
 )
@@ -143,7 +144,9 @@ internal fun DeviceWithDetails.toDomain() = Device(
     isCamera = device.isCamera,
     serial = device.serial,
     entities = entities.sortedBy { it.position }.map { it.toDomain() },
-    actions = actions.sortedBy { it.position }.map { DeviceAction(it.key, it.name, it.destructive) },
+    actions = actions.sortedBy { it.position }.map {
+        DeviceAction(it.key, it.name, it.destructive, description = it.description)
+    },
     connection = if (device.connection == ApiDeviceConnection.BLE) DeviceConnection.Ble else DeviceConnection.Wifi,
     parentId = device.parentId,
     accessories = decodeAccessories(device.accessoriesJson),
