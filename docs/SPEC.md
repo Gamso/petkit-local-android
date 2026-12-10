@@ -115,6 +115,10 @@ screen).
   acknowledges the food-low alert, issue #167) says so beside its button: under its name behind
   More, under its button on a part's dialog and in the settings, and first in its confirmation.
   A tile in the collapsed row has no room for it.
+- **Restart** (`reboot`, Gamso/petkit-local#180), on every embedded-Linux model (T5, T6, T7, D4H,
+  D4SH, W7H) since the server offers it there: behind More, last, confirmed, its description
+  saying the device goes off line for about a minute and that a running meal or cleaning is cut
+  short. The page then shows the device off line until it reports again.
 - Settings (gear): every settable entity, grouped, with the type-appropriate control. Facial
   recognition (`ai_recognition`) is one of them, on a device that does it: petkit-local's own
   setting, `delivered: local`.

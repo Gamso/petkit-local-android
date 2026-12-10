@@ -42,6 +42,11 @@ object FeederFixtures {
             "each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it " +
             "dispenses its full portion: refilling and pressing this does not clear it."
 
+    /** petkit-local's own text for Restart (`ha/entities/buttons.py`). */
+    const val RESTART_DESCRIPTION =
+        "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a " +
+            "cleaning) is cut short."
+
     private fun feederActions(vararg extra: String) = listOf(
         DeviceAction("feed", "Feed", false),
         DeviceAction("cancel_manual_feed", "Cancel Manual Feed", false),
@@ -84,7 +89,9 @@ object FeederFixtures {
         portions("hopper2_portions", 1),
         transport = DeviceTransport.Mqtt,
         isCamera = true,
-        actions = feederActions("play_sound", "feed_hopper_1", "feed_hopper_2"),
+        // An embedded-Linux feeder: the server's Restart comes last (Gamso/petkit-local#180).
+        actions = feederActions("play_sound", "feed_hopper_1", "feed_hopper_2") +
+            DeviceAction("reboot", "Restart", true, description = RESTART_DESCRIPTION),
     )
 
     val soloPlan = FeedingPlan(

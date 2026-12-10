@@ -199,6 +199,7 @@
     <string name="server_action_ptz_flip">Retourner la caméra</string>
     <string name="server_action_ptz_left">Tourner la caméra à gauche</string>
     <string name="server_action_ptz_right">Tourner la caméra à droite</string>
+    <string name="server_action_reboot">Redémarrer</string>
     <string name="server_action_reset">Réinitialiser</string>
     <string name="server_action_reset_bagbox">Remettre à zéro le compteur de sacs</string>
     <string name="server_action_reset_desiccant">Remettre à zéro le déshydratant</string>
@@ -206,6 +207,7 @@
     <string name="server_action_reset_n60">Remettre à zéro le N60</string>
     <string name="server_action_resume">Reprendre</string>
     <string name="server_action_description_food_replenished">Acquitte seulement l\'alerte Croquettes basses, sans remettre le niveau à zéro. Sur un distributeur qui suit chaque réservoir, un réservoir vide ne l\'est plus qu\'après un repas servi en entier depuis ce réservoir.</string>
+    <string name="server_action_description_reboot">Redémarre l\'appareil. Il est hors ligne pendant une minute environ, et ce qu\'il est en train de faire (un repas, un nettoyage) est interrompu.</string>
     <string name="server_option_10min">10 min</string>
     <string name="server_option_15min">15 min</string>
     <string name="server_option_1h">1 h</string>

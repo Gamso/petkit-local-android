@@ -200,6 +200,7 @@
     <string name="server_action_ptz_flip">Flip Camera</string>
     <string name="server_action_ptz_left">Move Camera Left</string>
     <string name="server_action_ptz_right">Move Camera Right</string>
+    <string name="server_action_reboot">Restart</string>
     <string name="server_action_reset">Reset</string>
     <string name="server_action_reset_bagbox">Reset Bag Counter</string>
     <string name="server_action_reset_desiccant">Reset Desiccant</string>
@@ -207,6 +208,7 @@
     <string name="server_action_reset_n60">Reset N60</string>
     <string name="server_action_resume">Resume</string>
     <string name="server_action_description_food_replenished">Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports each hopper, an empty hopper clears only after a feed from it serves its full portion.</string>
+    <string name="server_action_description_reboot">Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short.</string>
     <string name="server_option_10min">10min</string>
     <string name="server_option_15min">15min</string>
     <string name="server_option_1h">1h</string>
