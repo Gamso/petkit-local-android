@@ -74,7 +74,7 @@ class SeedTest {
     @Test
     fun `each device shows exactly the entities and actions petkit-local defines for its model`() {
         val catalog = Catalog.load()
-        assertEquals("5e77cc7f99612987813b296c81cd53fb46b52887", catalog.source)
+        assertEquals("80e83afe445b69d8c0a66191c0fc62325ff971a6", catalog.source)
         world.devices.values.forEach { d ->
             val detail = d.detail()
             // A T4 relaying a K3 also offers the K3's light, which the catalog has no rule for, and
