@@ -60,6 +60,8 @@ object DeviceActionOrder {
         "dump_litter",
         "open_sealed_door",
         "fountain_reset_circulation_pump",
+        // Every embedded-Linux model's (Gamso/petkit-local#180); the server marks it destructive too.
+        "reboot",
     )
     private val MAINTENANCE_PREFIXES = listOf("maintenance_", "reset")
 

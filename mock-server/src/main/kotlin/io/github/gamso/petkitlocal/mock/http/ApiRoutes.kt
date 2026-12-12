@@ -275,8 +275,8 @@ private fun Route.deviceRoutes(world: World) {
         val delivered =
             synchronized(world.lock) {
                 world.requireRelay(device)
-                world.runAction(device, key)
-                world.delivered(device)
+                // How it went out is decided when it is sent: a restart then takes the device off line.
+                world.delivered(device).also { world.runAction(device, key) }
             }
         call.respondJson(ActionResult.serializer(), ActionResult(action = key, delivered = delivered))
     }

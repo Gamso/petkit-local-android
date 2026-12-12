@@ -20,6 +20,15 @@ class DeviceActionOrderTest {
     }
 
     @Test
+    fun `a restart is maintenance, behind More and last, with what cannot be undone`() {
+        val restart = action("reboot", destructive = true)
+        assertEquals(true, DeviceActionOrder.isMaintenance(restart))
+        val desiccant = action("reset_desiccant", destructive = true)
+        val layout = DeviceActionOrder.layout(listOf(restart, action("feed"), desiccant))
+        assertEquals(listOf("feed") to listOf("reboot", "reset_desiccant"), layout.keys())
+    }
+
+    @Test
     fun `a page needs its sheet for an everyday action, or for one no pill offers`() {
         val reset = action("ctw3_reset_filter", destructive = true)
         // A Bluetooth fountain: its one button is on the filter's pill. No sheet.

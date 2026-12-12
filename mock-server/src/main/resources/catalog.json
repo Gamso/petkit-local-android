@@ -1,5 +1,5 @@
 {
- "source": "5e77cc7f99612987813b296c81cd53fb46b52887",
+ "source": "80e83afe445b69d8c0a66191c0fc62325ff971a6",
  "models": {
   "t3": {
    "type": "t3",
@@ -2321,6 +2321,12 @@
      "key": "reset_n60",
      "name": "Reset N60",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },
@@ -3622,6 +3628,12 @@
      "key": "reset_bagbox",
      "name": "Reset Bag Counter",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },
@@ -4748,6 +4760,12 @@
      "key": "reset_n60",
      "name": "Reset N60",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },
@@ -6272,6 +6290,12 @@
      "key": "reset_desiccant",
      "name": "Reset Desiccant",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },
@@ -7225,6 +7249,12 @@
      "key": "reset_desiccant",
      "name": "Reset Desiccant",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },
@@ -8459,6 +8489,12 @@
      "key": "fountain_deep_clean",
      "name": "Deep Clean",
      "destructive": true
+    },
+    {
+     "key": "reboot",
+     "name": "Restart",
+     "destructive": true,
+     "description": "Restarts the device. It goes off line for about a minute, and whatever it is doing (a meal, a cleaning) is cut short."
     }
    ]
   },

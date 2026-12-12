@@ -314,7 +314,8 @@ private val RESETS =
 /**
  * What a button does to the fake device. Called after the route checked the action exists for
  * this model and that a destructive one was confirmed. Buttons with nothing a sensor of ours
- * shows (light, power_on, power_off, play_sound) are delivered and change nothing.
+ * shows (light, power_on, power_off, play_sound) are delivered and change nothing. A restart
+ * takes the device off line for a while.
  */
 fun World.runAction(
     device: MockDevice,
@@ -329,7 +330,21 @@ fun World.runAction(
         "ptz_left", "ptz_right", "ptz_flip" -> moveCamera(device, key)
         "feed", "feed_hopper_1", "feed_hopper_2", "cancel_manual_feed", "food_replenished" -> feederAction(device, key)
         "fountain_deep_clean" -> deepClean(device)
+        "reboot" -> restart(device)
     }
+}
+
+/**
+ * A restart (Gamso/petkit-local#180): the device drops off line at once, cutting short whatever
+ * it was doing, and is back `busySec` later, as a real one is about a minute after the command.
+ */
+private fun World.restart(device: MockDevice) {
+    device.busyJob?.cancel()
+    setOnline(device, false)
+    device.busyJob =
+        later(config.busySec) {
+            if (alive(device)) setOnline(device, true)
+        }
 }
 
 private fun World.litterControl(

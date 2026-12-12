@@ -45,6 +45,13 @@ class ServerLabelsTest {
     }
 
     @Test
+    @Config(qualifiers = "fr")
+    fun `in French, Restart says the device goes off line for a minute`() {
+        assertEquals("Redémarrer", labels.action("reboot", "Restart"))
+        assertTrue(labels.actionDescription("reboot", "Restarts the device.")!!.startsWith("Redémarre l'appareil"))
+    }
+
+    @Test
     fun `in English, Food Replenished says a full feed is what clears an empty hopper`() {
         val description = labels.actionDescription("food_replenished", "server text")!!
         assertTrue(description.startsWith("Only acknowledges the food-low alert"))
@@ -69,7 +76,7 @@ class ServerLabelsTest {
             listOf(EntityLabels, ActionLabels, ActionDescriptionLabels, OptionLabels, FilterLabels, EventKindLabels)
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         maps.forEach { map -> map.forEach { (key, id) -> assertTrue(key, resources.getString(id).isNotBlank()) } }
-        assertEquals(268, maps.sumOf { it.size })
+        assertEquals(270, maps.sumOf { it.size })
         EntityOptionLabels.forEach { (entity, options) ->
             options.forEach { (option, id) -> assertTrue("$entity $option", resources.getString(id).isNotBlank()) }
         }

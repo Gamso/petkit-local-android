@@ -208,6 +208,30 @@ class DeviceWritesTest {
         }
 
     @Test
+    fun `a restart takes the device off line, and it comes back`() =
+        mockTest(testConfig().copy(busySec = 0.5)) { _, api ->
+            api.login()
+
+            suspend fun online(id: Int) =
+                api
+                    .get("/devices")["devices"]
+                    .jsonArray
+                    .first { it.jsonObject["id"]!!.jsonPrimitive.int == id }
+                    .jsonObject["online"]!!
+                    .jsonPrimitive.content
+                    .toBoolean()
+            assertEquals("confirmation_required", api.post(action, "/devices/${Seed.D4SH}/actions/reboot").error)
+            val restart = api.post(action, "/devices/${Seed.D4SH}/actions/reboot", """{"confirm":true}""")
+            // Sent over the session it had, before it went down.
+            assertEquals("mqtt", restart["delivered"].jsonPrimitive.content)
+            assertEquals(false, online(Seed.D4SH))
+            kotlinx.coroutines.delay(1500)
+            assertEquals(true, online(Seed.D4SH))
+            // An ESP32 model has no shell to run it, so the server offers no restart there.
+            assertEquals("action_not_found", api.post(action, "/devices/${Seed.T4}/actions/reboot", """{"confirm":true}""").error)
+        }
+
+    @Test
     fun `T4 calibration is refused while busy or with a cat inside`() =
         mockTest(testConfig().copy(busySec = 30.0)) { _, api ->
             api.login()

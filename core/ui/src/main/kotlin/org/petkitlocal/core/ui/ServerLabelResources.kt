@@ -207,6 +207,7 @@ internal val ActionLabels: Map<String, Int> = mapOf(
     "ptz_flip" to R.string.server_action_ptz_flip,
     "ptz_left" to R.string.server_action_ptz_left,
     "ptz_right" to R.string.server_action_ptz_right,
+    "reboot" to R.string.server_action_reboot,
     "reset" to R.string.server_action_reset,
     "reset_bagbox" to R.string.server_action_reset_bagbox,
     "reset_desiccant" to R.string.server_action_reset_desiccant,
@@ -218,6 +219,7 @@ internal val ActionLabels: Map<String, Int> = mapOf(
 /** `Action.key` to its description: only the actions petkit-local describes (`ha/entities/buttons.py`). */
 internal val ActionDescriptionLabels: Map<String, Int> = mapOf(
     "food_replenished" to R.string.server_action_description_food_replenished,
+    "reboot" to R.string.server_action_description_reboot,
 )
 
 /**
