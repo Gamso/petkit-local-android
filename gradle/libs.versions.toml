@@ -29,7 +29,7 @@ androidx-test-runner = "1.7.0"
 
 # Generates the open-source licences list from the resolved dependencies (About, issue #24).
 aboutlibraries = "15.3.0"
-coil = "3.6.3"
+coil = "3.7.0"
 media3 = "1.11.1"
 
 kotlinx-coroutines = "1.11.0"
