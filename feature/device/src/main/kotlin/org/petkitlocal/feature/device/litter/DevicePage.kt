@@ -44,7 +44,9 @@ data class PageCommandCallbacks(
  * pinned at the bottom (collapsed to one row, the rest behind More; none when [hotspots] offer
  * every action and none is for every day), the command feedback banner above it, the
  * confirmation of a destructive action, and pull to refresh over [content]. A page's own
- * [sheetRow] takes the place of the quick actions in the collapsed sheet.
+ * [sheetRow] takes the place of the quick actions in the collapsed sheet; [firstAction] is the
+ * key of one that comes first in it for now. A page words the [confirmation] of an action itself
+ * when it can say more than the shared one.
  */
 @OptIn(ExperimentalMaterial3Api::class) // PullToRefreshBox
 @Composable
@@ -58,6 +60,10 @@ internal fun DevicePageScaffold(
     hotspots: List<Hotspot> = emptyList(),
     initiallyExpanded: Boolean = false,
     sheetRow: (@Composable RowScope.() -> Unit)? = null,
+    firstAction: String? = null,
+    confirmation: @Composable (DeviceAction) -> Unit = { action ->
+        ActionConfirmation(action, onConfirm = callbacks.onConfirmAction, onDismiss = callbacks.onDismissConfirmation)
+    },
     content: LazyListScope.() -> Unit,
 ) {
     DeviceActionScaffold(
@@ -66,6 +72,7 @@ internal fun DevicePageScaffold(
         initiallyExpanded = initiallyExpanded,
         onParts = hotspots.flatMapTo(HashSet()) { hotspot -> hotspot.actions.map { it.key } },
         row = sheetRow,
+        first = firstAction,
         banner = {
             commands.feedback?.let { feedback ->
                 CommandFeedbackBanner(
@@ -92,9 +99,7 @@ internal fun DevicePageScaffold(
             )
         }
     }
-    commands.confirming?.let { action ->
-        ActionConfirmation(action, onConfirm = callbacks.onConfirmAction, onDismiss = callbacks.onDismissConfirmation)
-    }
+    commands.confirming?.let { confirmation(it) }
 }
 
 /** No page to show: loading, failed before anything was cached, or the device is gone. */
