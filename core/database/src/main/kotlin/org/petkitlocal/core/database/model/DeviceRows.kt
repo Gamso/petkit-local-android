@@ -46,6 +46,10 @@ data class DeviceRow(
     val talk: String? = null,
     /** Whether it recognises pets by their face (`supports_ai`); false from a server that does not say. */
     @ColumnInfo(name = "supports_ai", defaultValue = "0") val supportsAi: Boolean = false,
+    /** What a litter box is doing now, as the JSON object the server sent (`LitterCycle`); null when idle. */
+    @ColumnInfo(name = "cycle_json") val cycleJson: String? = null,
+    /** How its last cycle ended (`LitterCycleEnd`), as JSON; null when none is known. */
+    @ColumnInfo(name = "last_cycle_json") val lastCycleJson: String? = null,
 )
 
 /** One `Entity` of a device. */

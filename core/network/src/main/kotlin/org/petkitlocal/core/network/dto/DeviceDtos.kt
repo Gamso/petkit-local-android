@@ -53,6 +53,59 @@ object AccessoryKind {
     val KNOWN = setOf(FOUNTAIN, PURIFIER, OTHER)
 }
 
+/** Values of `LitterCycle.phase`. */
+object LitterCyclePhase {
+    const val ACTIVE = "active"
+    const val PAUSED = "paused"
+
+    /** The drum going back to its place, e.g. on the way out of maintenance. */
+    const val RESETTING = "resetting"
+    val KNOWN = setOf(ACTIVE, PAUSED, RESETTING)
+}
+
+/** Values of `LitterCycleEnd.result`. */
+object LitterCycleResult {
+    const val COMPLETED = "completed"
+    const val CANCELED = "canceled"
+
+    /** Includes a cycle the box stopped because its waste bin was full. */
+    const val FAILED = "failed"
+
+    /** The box gave no result, or one whose meaning is not known. */
+    const val UNKNOWN = "unknown"
+    val KNOWN = setOf(COMPLETED, CANCELED, FAILED, UNKNOWN)
+}
+
+/**
+ * `LitterCycle`: what a litter box's mechanism is doing now. The box reports starts, pauses and
+ * ends, never a progress. Times are the server's clock, never the box's.
+ */
+@Serializable
+data class LitterCycleDto(
+    /** The same label `device_status` displays: `cleaning`, `dumping`, `odor removal`, `maintenance`... */
+    @SerialName("mode") val mode: String,
+    /** One of [LitterCyclePhase.KNOWN]. */
+    @SerialName("phase") val phase: String,
+    /** `pet_approaching`, `pet_entered`, `cover_opened`, or one added later; null when not known. */
+    @SerialName("pause_reason") val pauseReason: String?,
+    /** Epoch seconds; null when the server did not see the start. */
+    @SerialName("started_at") val startedAt: Double?,
+    /** How long this box's last completed cycle of the same mode took, pauses left out. */
+    @SerialName("typical_duration_sec") val typicalDurationSec: Int?,
+)
+
+/** `LitterCycleEnd`: how a litter box's last cycle ended, maintenance included. */
+@Serializable
+data class LitterCycleEndDto(
+    @SerialName("mode") val mode: String,
+    /** One of [LitterCycleResult.KNOWN]. */
+    @SerialName("result") val result: String,
+    @SerialName("started_at") val startedAt: Double?,
+    @SerialName("ended_at") val endedAt: Double,
+    /** From start to end, pauses included. */
+    @SerialName("duration_sec") val durationSec: Int?,
+)
+
 /** `AccessoryRef`: a Bluetooth accessory as the device relaying it lists it. */
 @Serializable
 data class AccessoryRefDto(
@@ -116,6 +169,10 @@ data class DeviceSummaryDto(
     @SerialName("parent_id") val parentId: Long?,
     /** The accessories this device relays; the first `purifier` holds the box's K3 slot. */
     @SerialName("accessories") val accessories: List<AccessoryRefDto>,
+    /** What a litter box is doing now; null when idle, and from a server older than petkit-local#197. */
+    @SerialName("cycle") val cycle: LitterCycleDto?,
+    /** How its last cycle ended; null when none is known, and from a server that predates it. */
+    @SerialName("last_cycle") val lastCycle: LitterCycleEndDto?,
 )
 
 /** `DeviceDetail`: `DeviceSummary` plus its serial, entities and actions. */
@@ -140,6 +197,10 @@ data class DeviceDetailDto(
     @SerialName("connection") val connection: String,
     @SerialName("parent_id") val parentId: Long?,
     @SerialName("accessories") val accessories: List<AccessoryRefDto>,
+    /** As in [DeviceSummaryDto.cycle]. */
+    @SerialName("cycle") val cycle: LitterCycleDto?,
+    /** As in [DeviceSummaryDto.lastCycle]. */
+    @SerialName("last_cycle") val lastCycle: LitterCycleEndDto?,
     @SerialName("serial") val serial: String?,
     @SerialName("entities") val entities: List<EntityDto>,
     /** The buttons it offers, destructive ones last. */

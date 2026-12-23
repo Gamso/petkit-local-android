@@ -2,6 +2,7 @@ package org.petkitlocal.core.data
 
 import app.cash.turbine.test
 import java.time.Clock
+import java.time.Duration
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.random.Random
@@ -32,7 +33,12 @@ import org.petkitlocal.core.domain.auth.AuthState
 import org.petkitlocal.core.domain.auth.ServerAddress
 import org.petkitlocal.core.domain.auth.ServerInfo
 import org.petkitlocal.core.domain.auth.Session
+import org.petkitlocal.core.domain.model.CyclePhase
+import org.petkitlocal.core.domain.model.CycleResult
 import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.LitterCycle
+import org.petkitlocal.core.domain.model.LitterMode
+import org.petkitlocal.core.domain.model.PauseReason
 import org.petkitlocal.core.domain.repository.LiveUpdatesStatus
 import org.petkitlocal.core.network.LiveUpdate
 import org.petkitlocal.core.network.LiveUpdatesSocket
@@ -40,6 +46,8 @@ import org.petkitlocal.core.network.dto.DeviceDetailDto
 import org.petkitlocal.core.network.dto.DeviceSummaryDto
 import org.petkitlocal.core.network.dto.EntityChangeDto
 import org.petkitlocal.core.network.dto.EntityDto
+import org.petkitlocal.core.network.dto.LitterCycleDto
+import org.petkitlocal.core.network.dto.LitterCycleEndDto
 import org.petkitlocal.core.network.dto.PetDto
 import org.petkitlocal.core.network.dto.PetFaceDto
 import org.petkitlocal.core.network.dto.TimelineItemDto
@@ -125,6 +133,50 @@ class LiveUpdatesRepositoryImplTest {
             }
             assertEquals(listOf("cleaning_start"), cached[1].actions.map { it.key })
             assertEquals("SN-7", cached[1].serial)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a litter box's cycle follows its device messages, and its last one stays`() = runTest {
+        val repository = repository()
+        val started = epoch(9, 58)
+        val dumping = LitterCycleDto("dumping", "paused", "pet_approaching", started, 337)
+
+        repository.status.test(timeout = ROOM_TIMEOUT) {
+            skipItems(1)
+            // From the detail a hello lists, then from the summaries that follow.
+            socket.send(hello(detail(1).copy(cycle = dumping)))
+            skipItems(1)
+            socket.awaitDelivered()
+            assertEquals(
+                LitterCycle(
+                    mode = LitterMode.DUMPING,
+                    phase = CyclePhase.Paused,
+                    pauseReason = PauseReason.PetApproaching,
+                    startedAt = epochSecondsToInstant(started),
+                    typicalDuration = Duration.ofSeconds(337),
+                ),
+                devices.observeDevices().first().single().cycle,
+            )
+
+            // A phase, a reason and a result this app does not know, and a start the server missed.
+            socket.send(UpdateMessageDto.Device(summary(1).copy(cycle = LitterCycleDto("x", "y", "z", null, null))))
+            socket.awaitDelivered()
+            assertEquals(
+                LitterCycle("x", CyclePhase.Active, PauseReason.Unknown, null, null),
+                devices.observeDevices().first().single().cycle,
+            )
+
+            val end = LitterCycleEndDto("dumping", "completed", started, started + 337, 337)
+            socket.send(UpdateMessageDto.Device(summary(1).copy(lastCycle = end)))
+            socket.awaitDelivered()
+            with(devices.observeDevices().first().single()) {
+                assertEquals(null, cycle)
+                assertEquals(CycleResult.Completed, lastCycle?.result)
+                assertEquals(Duration.ofSeconds(337), lastCycle?.duration)
+                assertEquals(epochSecondsToInstant(started + 337), lastCycle?.endedAt)
+            }
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -355,6 +407,8 @@ class LiveUpdatesRepositoryImplTest {
         connection = "wifi",
         parentId = null,
         accessories = emptyList(),
+        cycle = null,
+        lastCycle = null,
     )
 
     private fun detail(id: Long, entities: List<EntityDto> = emptyList()) = DeviceDetailDto(
@@ -374,6 +428,8 @@ class LiveUpdatesRepositoryImplTest {
         connection = "wifi",
         parentId = null,
         accessories = emptyList(),
+        cycle = null,
+        lastCycle = null,
         serial = "SN-$id",
         entities = entities,
         actions = emptyList(),

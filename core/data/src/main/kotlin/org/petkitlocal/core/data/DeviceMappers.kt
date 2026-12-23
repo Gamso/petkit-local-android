@@ -34,6 +34,8 @@ import org.petkitlocal.core.network.dto.DeviceTalk
 import org.petkitlocal.core.network.dto.DeviceTransport as ApiDeviceTransport
 import org.petkitlocal.core.network.dto.EntityCategory as ApiEntityCategory
 import org.petkitlocal.core.network.dto.EntityComponent as ApiEntityComponent
+import org.petkitlocal.core.network.dto.LitterCycleDto
+import org.petkitlocal.core.network.dto.LitterCycleEndDto
 
 /*
  * DTO -> row keeps the server's values as they are (strings, JSON text); row -> domain maps them
@@ -64,6 +66,8 @@ internal fun DeviceSummaryDto.toRow(position: Int, serial: String?) = DeviceRow(
     accessoriesJson = PetkitJson.encodeToString(accessoryList, accessories),
     talk = talk,
     supportsAi = supportsAi == true,
+    cycleJson = cycle?.let { PetkitJson.encodeToString(LitterCycleDto.serializer(), it) },
+    lastCycleJson = lastCycle?.let { PetkitJson.encodeToString(LitterCycleEndDto.serializer(), it) },
 )
 
 /** The row of a `DeviceDetail` (a `hello` lists them), which is a `DeviceSummary` with more. */
@@ -86,6 +90,8 @@ internal fun DeviceDetailDto.toRow(position: Int) = DeviceRow(
     accessoriesJson = PetkitJson.encodeToString(accessoryList, accessories),
     talk = talk,
     supportsAi = supportsAi == true,
+    cycleJson = cycle?.let { PetkitJson.encodeToString(LitterCycleDto.serializer(), it) },
+    lastCycleJson = lastCycle?.let { PetkitJson.encodeToString(LitterCycleEndDto.serializer(), it) },
 )
 
 /** A row's accessories; text that is not the list the server sent (it never should be) is none. */
@@ -153,6 +159,8 @@ internal fun DeviceWithDetails.toDomain() = Device(
     // None from a server too old to say; a value this app does not know yet is Unknown.
     talk = device.talk?.let { TALK[it] ?: TalkAvailability.Unknown } ?: TalkAvailability.ServerTooOld,
     supportsAi = device.supportsAi,
+    cycle = device.cycleJson?.let(::decodeCycle),
+    lastCycle = device.lastCycleJson?.let(::decodeCycleEnd),
 )
 
 private val TALK = mapOf(
