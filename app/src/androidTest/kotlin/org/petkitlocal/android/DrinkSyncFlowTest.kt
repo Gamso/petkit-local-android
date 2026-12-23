@@ -49,10 +49,14 @@ import org.petkitlocal.feature.home.HomeTestTags
 @OptIn(ExperimentalTestApi::class) // waitUntil...Exists
 @RunWith(AndroidJUnit4::class)
 class DrinkSyncFlowTest {
+    /** The server cuts its days in the mock's time zone, and the page asks for the phone's today. */
     @get:Rule(order = 0)
-    val server = TestServerRule()
+    val zone = DevicePagesFlowTest.TimeZoneRule(MOCK_ZONE)
 
     @get:Rule(order = 1)
+    val server = TestServerRule()
+
+    @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -96,7 +100,8 @@ class DrinkSyncFlowTest {
     @Test
     fun aFountainNearbySyncsItsDrinksIntoTheServerAndThePage() {
         val now = System.currentTimeMillis() / MS_PER_S - CLOCK_EPOCH
-        val fountain = ScriptedFountainTransport(SECRET, listOf(DrinkRecord(now - 600, 21), DrinkRecord(now - 300, 34)))
+        // Just now: minutes ago would be yesterday in a run just after midnight.
+        val fountain = ScriptedFountainTransport(SECRET, listOf(DrinkRecord(now - 60, 21), DrinkRecord(now - 30, 34)))
         bluetooth.replacement = fountain
         signIn()
         openFountain()
@@ -169,6 +174,7 @@ class DrinkSyncFlowTest {
     private companion object {
         const val FIRST_CARD = 1001L
         const val CTW3 = 3003L
+        const val MOCK_ZONE = "Europe/Paris"
 
         /** The mock's CTW3 (mock-server Seed): its address and its pairing secret's bytes. */
         const val MAC = "A4:C1:38:00:0B:BB"
