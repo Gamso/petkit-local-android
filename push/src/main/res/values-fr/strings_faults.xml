@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Le défaut nommé par une alerte, après le nom de l'appareil et deux-points : en minuscules, sans
+    point final.
+-->
+<resources>
+    <string name="push_fault_power">défaut d\'alimentation</string>
+    <string name="push_fault_system">défaut du système</string>
+    <string name="push_fault_clock">défaut de l\'horloge</string>
+    <string name="push_fault_motor">défaut du moteur</string>
+    <string name="push_fault_outlet_blocked">sortie des croquettes bloquée</string>
+    <string name="push_fault_dispensing_blocked">distribution bloquée</string>
+    <string name="push_fault_camera">défaut de la caméra</string>
+    <string name="push_fault_serial">défaut de communication interne</string>
+    <string name="push_fault_camera_offline">caméra hors ligne</string>
+    <string name="push_fault_tray_detection">défaut de détection du plateau</string>
+    <string name="push_fault_tray_missing">plateau absent</string>
+    <string name="push_fault_tray_full">plateau plein</string>
+    <string name="push_fault_tray_removed">plateau retiré</string>
+    <string name="push_fault_heater_undetected">chauffage non détecté</string>
+    <string name="push_fault_heater">défaut du chauffage</string>
+    <string name="push_fault_valve_position">la vanne n\'a pas atteint sa position</string>
+    <string name="push_fault_valve">défaut de la vanne</string>
+    <string name="push_fault_valve_timeout">vanne trop lente à répondre</string>
+    <string name="push_fault_circulation_pump_stalled">pompe de circulation bloquée</string>
+    <string name="push_fault_circulation_pump">défaut de la pompe de circulation</string>
+    <string name="push_fault_refill_pump_stalled">pompe de remplissage bloquée</string>
+    <string name="push_fault_refill_pump">défaut de la pompe de remplissage</string>
+    <string name="push_fault_clean_tank_missing">réservoir d\'eau propre non installé</string>
+    <string name="push_fault_waste_tank_missing">réservoir d\'eau usée non installé</string>
+    <string name="push_fault_clean_tank_low">réservoir d\'eau propre presque vide</string>
+    <string name="push_fault_waste_tank_full">réservoir d\'eau usée plein</string>
+    <string name="push_fault_heater_missing">chauffage non installé</string>
+    <string name="push_fault_hall_l">défaut du capteur à effet Hall (L)</string>
+    <string name="push_fault_hall_t">défaut du capteur à effet Hall (T)</string>
+    <string name="push_fault_hall_b">défaut du capteur à effet Hall (B)</string>
+</resources>

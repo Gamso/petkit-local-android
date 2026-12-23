@@ -55,4 +55,6 @@ data class PushMessageDto(
     @SerialName("code") val code: String?,
     /** When it happened (Unix epoch seconds). */
     @SerialName("ts") val ts: Long,
+    /** For an error, the device's own flag names; absent from an older server. */
+    @SerialName("faults") val faults: List<String> = emptyList(),
 )

@@ -501,6 +501,7 @@ data class PushMessage(
     @SerialName("device_id") val deviceId: Int?,
     @SerialName("pet_id") val petId: Int?,
     val code: String?,
+    @EncodeDefault val faults: List<String> = emptyList(),
     val ts: Long,
 )
 

@@ -331,7 +331,8 @@ screen).
 - **Notifications.** The app keeps its own connection to the server for them (section 9,
   decision 4): no other app or server is needed.
   - The server sends structured messages only; the app writes the notification text in the
-    phone's language.
+    phone's language. A fault is named when the app knows the device's flag (`FaultLabels`); a
+    full waste bin is a consumable to see to, never a fault.
   - One Android notification channel per kind (visit, meal, consumable/error, offline), so the
     user can mute them in system settings too.
   - A low-importance ongoing notification, on its own channel, shows that the connection is up;

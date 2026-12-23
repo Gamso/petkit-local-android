@@ -28,6 +28,7 @@
     <string name="push_feed_failed_text">%1$s n\'a pas pu servir un repas.</string>
     <string name="push_error_title">Panne d\'appareil</string>
     <string name="push_error_text">%1$s signale une panne.</string>
+    <string name="push_error_text_named">%1$s : %2$s.</string>
     <string name="push_offline_title">Appareil hors ligne</string>
     <string name="push_offline_text">%1$s ne répond plus au serveur.</string>
     <string name="push_food_low_title">Croquettes bientôt épuisées</string>

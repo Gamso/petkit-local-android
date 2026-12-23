@@ -78,7 +78,7 @@ class NotificationFeedImplTest {
 
         assertEquals(listOf<Long?>(null), socket.afters)
         socket.send(hello(lastId = 7))
-        socket.send(delivery(8, replay = false, kind = "toilet", deviceId = 100, petId = 2, code = "10"))
+        socket.send(delivery(8, false, "toilet", deviceId = 100, petId = 2, code = "10", faults = listOf("blk_d")))
         runCurrent()
 
         assertEquals(listOf(8L), shown)
@@ -87,6 +87,7 @@ class NotificationFeedImplTest {
         assertEquals(100L, notification.deviceId)
         assertEquals(2L, notification.petId)
         assertEquals("10", notification.code)
+        assertEquals(listOf("blk_d"), notification.faults)
         assertEquals(TS, notification.time.epochSecond)
         assertEquals(8L, store.lastId())
         assertEquals(
@@ -241,7 +242,8 @@ class NotificationFeedImplTest {
         deviceId: Long? = 1,
         petId: Long? = null,
         code: String? = null,
-    ) = NotificationSocketMessageDto.Delivery(id, replay, PushMessageDto(1, kind, deviceId, petId, code, TS))
+        faults: List<String> = emptyList(),
+    ) = NotificationSocketMessageDto.Delivery(id, replay, PushMessageDto(1, kind, deviceId, petId, code, TS, faults))
 
     private object NoJitter : Random() {
         override fun nextBits(bitCount: Int): Int = Int.MAX_VALUE ushr (Int.SIZE_BITS - bitCount)
