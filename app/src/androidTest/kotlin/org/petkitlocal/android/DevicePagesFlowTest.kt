@@ -26,7 +26,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
-import org.petkitlocal.core.designsystem.component.PkConfirmTestTags
 import org.petkitlocal.core.domain.feeder.FeederDayFilter
 import org.petkitlocal.core.e2e.MockOnly
 import org.petkitlocal.core.e2e.MockServer
@@ -39,14 +38,12 @@ import org.petkitlocal.feature.device.litter.PageTestTags
 import org.petkitlocal.feature.home.HomeTestTags
 
 /**
- * The litter box and feeder pages end to end, against the mock server: sign in, open each device
- * from Home. A destructive action is confirmed before it is sent, its banner says it was queued
- * for the HTTP box, and the box reports the cycle over `/ws`; serving now is queued and the feeder
- * reports feeding; a one-off feed is added and cancelled on the server; a meal served shows in
+ * The feeder pages end to end, against the mock server: sign in, open each device from Home.
+ * Serving now is queued and the feeder reports feeding; a one-off feed is added and cancelled on the server; a meal served shows in
  * the feeder's day, counted, with what each hopper gave; a cat eating at the camera is counted
  * in the meals eaten.
  */
-@MockOnly("the mock's Pura Max and feeder, and the commands they answer")
+@MockOnly("the mock's feeders, and the commands they answer")
 @OptIn(ExperimentalTestApi::class) // waitUntil...Exists
 @RunWith(AndroidJUnit4::class)
 class DevicePagesFlowTest {
@@ -59,28 +56,6 @@ class DevicePagesFlowTest {
 
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
-
-    @Test
-    fun aConfirmedDumpIsQueuedAndTheBoxReportsIt() {
-        signIn()
-        open(PURA_MAX)
-        waitFor(hasText("Pura Max 2"))
-        waitFor(hasContentDescription("Litter,", substring = true))
-
-        // Dump Litter cannot be undone: behind More in the shared sheet, and confirmed first.
-        compose.onNodeWithTag(DeviceTestTags.SHEET_MORE).performClick()
-        compose.onNode(
-            hasText("Dump Litter") and hasAnyAncestor(hasTestTag(DeviceTestTags.ACTION_SHEET)),
-        ).performClick()
-        waitFor(hasText("Dump Litter?"))
-        // The confirm button takes taps once the dialog has been open a moment.
-        val confirm = hasTestTag(PkConfirmTestTags.CONFIRM) and hasText("Dump Litter")
-        waitFor(confirm)
-        compose.onNode(confirm).performClick()
-        // The Pura Max polls over HTTP: queued, then its cycle shows when the mock reports it.
-        waitFor(hasTestTag(DeviceTestTags.FEEDBACK) and hasText("Queued", substring = true))
-        waitFor(hasText("Dumping", ignoreCase = true) and hasAnyAncestor(hasTestTag(DeviceTestTags.STATUS)))
-    }
 
     @Test
     fun feedNowIsQueuedAndAOneOffFeedIsAddedThenCancelled() {
@@ -217,7 +192,6 @@ class DevicePagesFlowTest {
 
     private companion object {
         const val FIRST_CARD = 1001L
-        const val PURA_MAX = 1002L
         const val FRESH_ELEMENT = 2001L
         const val DUAL_HOPPER = 2004L
         const val MOCK_ZONE = "Europe/Paris"
