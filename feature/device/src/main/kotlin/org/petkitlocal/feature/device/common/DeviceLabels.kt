@@ -44,7 +44,8 @@ internal fun statusText(status: DeviceStatus, labels: ServerLabels): String = wh
 
     DeviceStatus.Offline -> stringResource(R.string.device_status_offline)
 
-    is DeviceStatus.Error -> stringResource(R.string.device_status_error, status.message)
+    is DeviceStatus.Error ->
+        stringResource(R.string.device_status_error, labels.deviceError(status.message, status.deviceType))
 
     is DeviceStatus.Busy -> when (val activity = status.activity) {
         BusyActivity.Feeding -> stringResource(R.string.device_status_feeding)

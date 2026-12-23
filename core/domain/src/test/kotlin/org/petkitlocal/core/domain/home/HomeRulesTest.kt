@@ -117,7 +117,7 @@ class HomeRulesTest {
 
         assertEquals(DeviceStatus.Offline, HomeRules.status(device(1, DeviceFamily.LitterBox, error, online = false)))
         assertEquals(
-            DeviceStatus.Error("bin full"),
+            DeviceStatus.Error("bin full", deviceType = "x1"),
             HomeRules.status(device(1, DeviceFamily.LitterBox, error, cleaning)),
         )
         assertEquals(
@@ -174,7 +174,7 @@ class HomeRulesTest {
 
         assertEquals(
             listOf(
-                DeviceAlert(2, "Model 2", AlertKind.Error("motor stuck")),
+                DeviceAlert(2, "Model 2", AlertKind.Error("motor stuck", deviceType = "x2")),
                 DeviceAlert(3, "Model 3", AlertKind.Offline),
                 DeviceAlert(1, "Model 1", AlertKind.Problem("waste_bin", "Waste Bin Full")),
                 DeviceAlert(4, "Model 4", AlertKind.Problem("ctw3_low_battery", "Low Battery")),

@@ -34,4 +34,6 @@
     <string name="push_fault_hall_l">défaut du capteur à effet Hall (L)</string>
     <string name="push_fault_hall_t">défaut du capteur à effet Hall (T)</string>
     <string name="push_fault_hall_b">défaut du capteur à effet Hall (B)</string>
+    <string name="push_fault_side_cover_open">le couvercle latéral n\'est pas fermé</string>
+    <string name="push_fault_waste_bin_out">le bac à déchets n\'est pas en place</string>
 </resources>

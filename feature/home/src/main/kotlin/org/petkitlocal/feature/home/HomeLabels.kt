@@ -20,7 +20,8 @@ import org.petkitlocal.core.ui.ServerLabels
 /** The title of an alert banner, without the device name. */
 @Composable
 internal fun alertTitle(kind: AlertKind, labels: ServerLabels): String = when (kind) {
-    is AlertKind.Error -> stringResource(R.string.home_status_error, kind.message)
+    is AlertKind.Error ->
+        stringResource(R.string.home_status_error, labels.deviceError(kind.message, kind.deviceType))
 
     AlertKind.Offline -> stringResource(R.string.home_alert_offline)
 
@@ -67,7 +68,8 @@ internal fun statusLabel(status: DeviceStatus, labels: ServerLabels): String = w
 
     DeviceStatus.Offline -> stringResource(R.string.home_status_offline)
 
-    is DeviceStatus.Error -> stringResource(R.string.home_status_error, status.message)
+    is DeviceStatus.Error ->
+        stringResource(R.string.home_status_error, labels.deviceError(status.message, status.deviceType))
 
     is DeviceStatus.Busy -> when (val activity = status.activity) {
         BusyActivity.Feeding -> stringResource(R.string.home_status_feeding)

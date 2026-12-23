@@ -145,6 +145,17 @@ class HomeScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "fr-w411dp-h2000dp")
+    fun `a waste bin taken out is said in words, on the banner and on the box's card`() {
+        show(HomeFixtures.wasteBinOut)
+
+        compose.onNodeWithText("Erreur : le bac à déchets n'est pas en place · Pura Max").assertExists()
+        compose.onNodeWithText("Erreur : le bac à déchets n'est pas en place", useUnmergedTree = true).assertExists()
+        // Another device's fault stays in the server's words.
+        compose.onNodeWithText("Erreur : motor stuck · YumShare Dual-Hopper").assertExists()
+    }
+
+    @Test
     fun `cards, alerts, pets and the header lead where they should`() {
         show(HomeFixtures.content)
 

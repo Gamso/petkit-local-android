@@ -382,4 +382,9 @@
     <string name="server_step_reason_water_not_hot">eau pas assez chaude</string>
     <string name="server_step_failed">%1$s impossible</string>
     <string name="server_step_failed_because">%1$s impossible : %2$s</string>
+    <!-- Une pièce de la litière ouverte ou retirée : finit « Erreur : … », « Nettoyage impossible : … ». -->
+    <string name="server_part_side_cover_open">le couvercle latéral n\'est pas fermé</string>
+    <string name="server_part_waste_bin_out">le bac à déchets n\'est pas en place</string>
+    <string name="server_error_because">Erreur : %1$s</string>
+    <string name="server_error_cleared_because">Erreur résolue : %1$s</string>
 </resources>

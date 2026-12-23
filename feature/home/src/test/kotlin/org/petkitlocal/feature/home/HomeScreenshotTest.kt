@@ -59,6 +59,11 @@ class HomeScreenshotTest(private val variant: ScreenshotVariant) {
         capture("home_maintenance_unconfirmed", HomeFixtures.maintenanceState(MaintenanceStage.ExitUnconfirmed))
     }
 
+    /** An open part named in the band of half a screen, in full (issue #157). */
+    @Test
+    @Config(qualifiers = "w360dp-h900dp-xhdpi", sdk = [36])
+    fun wasteBinOut() = capture("home_waste_bin_out", HomeFixtures.wasteBinOut)
+
     private fun capture(name: String, state: HomeUiState) {
         captureRoboImage(
             filePath = "src/test/screenshots/${name}_$variant.png",

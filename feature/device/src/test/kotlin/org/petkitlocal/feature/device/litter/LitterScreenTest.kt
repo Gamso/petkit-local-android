@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
@@ -423,6 +424,19 @@ class LitterScreenTest {
         compose.onNodeWithText("Showing the last known data", substring = true).assertExists()
         compose.onNodeWithTag(DeviceTestTags.FEEDBACK).assertExists()
         compose.onNodeWithText("Sent to the device.", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun `a Pura Max says which part is open, in its status and on the day's cards`() {
+        show(LitterFixtures.sideCoverOpen)
+
+        // The status line, then the day's card.
+        compose.onAllNodesWithText("Error: the side cover is not closed", useUnmergedTree = true).assertCountEquals(2)
+        scrollTo("A pet spent")
+        compose.onNodeWithTag(ActivityTestTags.row(21))
+            .assert(hasContentDescription("Error: the side cover is not closed", substring = true))
+        compose.onNodeWithTag(ActivityTestTags.row(20))
+            .assert(hasContentDescription("Cleaning failed: the waste bin is not in place", substring = true))
     }
 
     @Test

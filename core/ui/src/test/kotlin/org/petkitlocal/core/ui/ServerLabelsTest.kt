@@ -132,6 +132,60 @@ class ServerLabelsTest {
     }
 
     @Test
+    fun `an open part of a Pura Max is named wherever its fault shows`() {
+        val stopped = "Auto cleaning terminated - hall sensor (T)"
+        assertEquals(
+            "Cleaning failed: the side cover is not closed",
+            labels.step(StepLabel.parse(stopped), stopped, "t4"),
+        )
+        assertEquals(
+            "Error: the waste bin is not in place",
+            labels.event("error", "Error - hall sensor (B)", "t4"),
+        )
+        assertEquals(
+            "Error cleared: the side cover is not closed",
+            labels.step(null, "Error cleared - hall sensor (T)", "t4"),
+        )
+        assertEquals("the side cover is not closed", labels.eventFieldValue("hall sensor (T)", "t4"))
+        assertEquals("the side cover is not closed", labels.deviceError("hallT", "T4"))
+    }
+
+    @Test
+    @Config(qualifiers = "fr")
+    fun `in French, an open part of a Pura Max reads the same way`() {
+        val stopped = "Auto cleaning terminated - hall sensor (B)"
+        assertEquals(
+            "Nettoyage impossible : le bac à déchets n'est pas en place",
+            labels.step(StepLabel.parse(stopped), stopped, "t4"),
+        )
+        assertEquals(
+            "Erreur : le couvercle latéral n'est pas fermé",
+            labels.event("error", "Error - hall sensor (T)", "t4"),
+        )
+        assertEquals(
+            "le couvercle latéral n'est pas fermé, le bac à déchets n'est pas en place",
+            labels.deviceError("hallT, hallB", "t4"),
+        )
+        // A fault nobody confirmed stays as the device names it, beside one that is known.
+        assertEquals("hallL, le bac à déchets n'est pas en place", labels.deviceError("hallL, hallB", "t4"))
+    }
+
+    @Test
+    fun `an unconfirmed sensor, or another model's, keeps its name`() {
+        val stopped = "Auto cleaning terminated - hall sensor (T)"
+        listOf("t5", "t3", null).forEach { type ->
+            assertEquals("Cleaning failed: hall sensor (T)", labels.step(StepLabel.parse(stopped), stopped, type))
+            assertEquals("Error", labels.event("error", "Error - hall sensor (T)", type))
+            assertEquals("hall sensor (T)", labels.eventFieldValue("hall sensor (T)", type))
+            assertEquals("hallT", labels.deviceError("hallT", type))
+        }
+        val left = "Auto cleaning terminated - hall sensor (L)"
+        assertEquals("Cleaning failed: hall sensor (L)", labels.step(StepLabel.parse(left), left, "t4"))
+        assertEquals("Error", labels.event("error", "Error - hall sensor (L)", "t4"))
+        assertEquals("hallL", labels.deviceError("hallL", "t4"))
+    }
+
+    @Test
     @Config(qualifiers = "fr")
     fun `every step operation and reason resolves to a non-blank text`() {
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
@@ -139,5 +193,11 @@ class ServerLabelsTest {
             assertTrue(key, resources.getString(op.name).isNotBlank() && resources.getString(op.done).isNotBlank())
         }
         StepReasonLabels.forEach { (key, id) -> assertTrue(key, resources.getString(id).isNotBlank()) }
+        OpenPartLabels.forEach { (type, parts) ->
+            parts.forEach { (key, id) ->
+                assertEquals("$type $key", key.lowercase(), key)
+                assertTrue("$type $key", resources.getString(id).isNotBlank())
+            }
+        }
     }
 }

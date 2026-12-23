@@ -20,8 +20,14 @@ private val SERVER_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-M
 private val TIME_SHAPE = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} [+-]\d{4}$""")
 private val QUANTITY = Regex("""^(-?\d+(?:\.(\d+))?)( ?)(kg|g|s|%)$""")
 
-/** [text] of a decoded event field, in [locale], times shown in [zone]. */
-fun localizeEventFieldText(text: String, labels: ServerLabels, locale: Locale, zone: ZoneId): String {
+/** [text] of a decoded event field of a [deviceType], in [locale], times shown in [zone]. */
+fun localizeEventFieldText(
+    text: String,
+    labels: ServerLabels,
+    locale: Locale,
+    zone: ZoneId,
+    deviceType: String? = null,
+): String {
     val trimmed = text.trim()
     if (TIME_SHAPE.matches(trimmed)) {
         val time = try {
@@ -49,5 +55,5 @@ fun localizeEventFieldText(text: String, labels: ServerLabels, locale: Locale, z
         val gap = if (unit == "%" && locale.language == Locale.FRENCH.language) "\u202F" else space
         return format.format(number.toDouble()) + gap + unit
     }
-    return labels.eventFieldValue(trimmed)
+    return labels.eventFieldValue(trimmed, deviceType)
 }

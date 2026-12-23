@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import java.util.Locale
 import org.petkitlocal.core.domain.activity.StepLabel
 
 /**
@@ -45,22 +46,42 @@ class ServerLabels(private val resources: Resources) {
     /** `TimelineItem.event_kind`; [serverLabel] is the card's own `label`, when it has one. */
     fun eventKind(kind: String, serverLabel: String?): String = translate(EventKindLabels, kind, serverLabel ?: kind)
 
+    /**
+     * What a card is about: its [kind], and for an error the part to close or put back when it is
+     * known on [deviceType] ("Error: the side cover is not closed").
+     */
+    fun event(kind: String, serverLabel: String?, deviceType: String?): String =
+        serverLabel?.let { errorCause(it, deviceType) } ?: eventKind(kind, serverLabel)
+
+    /**
+     * The `error` entity's text, the device's own fault names separated by commas: those that mean
+     * an open or missing part on [deviceType] say so, the others stay as they are.
+     */
+    fun deviceError(message: String, deviceType: String?): String = openParts(message, deviceType) ?: message
+
     /** `EventField.label`, by `EventField.key`. */
     fun eventField(key: String, serverLabel: String): String = translate(EventFieldLabels, key, serverLabel)
 
-    /** A word an `EventField.text` is made of ("yes", "completed", "Auto"); anything else as it is. */
-    fun eventFieldValue(text: String): String = EventFieldValueLabels[text]?.let(resources::getString) ?: option(text)
+    /**
+     * A word an `EventField.text` is made of ("yes", "completed", "Auto"), or a fault that is an
+     * open part on [deviceType]; anything else as it is.
+     */
+    fun eventFieldValue(text: String, deviceType: String? = null): String =
+        openParts(text, deviceType) ?: EventFieldValueLabels[text]?.let(resources::getString) ?: option(text)
 
     /**
      * A completion's label read by [StepLabel]: "Cleaning done", "Deodorizing failed",
      * "Meal failed: bowl not empty". [serverLabel] for a label not read, or an operation this app
-     * does not know; a reason it does not know is kept in the server's words.
+     * does not know; a reason it does not know is kept in the server's words. An error's label is
+     * read too, for a part that is open on [deviceType].
      */
-    fun step(parsed: StepLabel?, serverLabel: String): String {
+    fun step(parsed: StepLabel?, serverLabel: String, deviceType: String? = null): String {
         val operation = parsed?.let { StepOperationLabels[it.operation] }
         val reason = parsed?.reason
         return when {
-            parsed == null || operation == null -> serverLabel
+            parsed == null -> errorCause(serverLabel, deviceType) ?: serverLabel
+
+            operation == null -> serverLabel
 
             parsed.done -> resources.getString(operation.done)
 
@@ -69,7 +90,7 @@ class ServerLabels(private val resources: Resources) {
             else -> resources.getString(
                 R.string.server_step_failed_because,
                 resources.getString(operation.name),
-                StepReasonLabels[reason]?.let(resources::getString) ?: reason,
+                openParts(reason, deviceType) ?: StepReasonLabels[reason]?.let(resources::getString) ?: reason,
             )
         }
     }
@@ -80,8 +101,28 @@ class ServerLabels(private val resources: Resources) {
     /** Whether an event field [key] has a translation: the detail sheet shows those first. */
     fun knowsEventField(key: String): Boolean = key in EventFieldLabels
 
+    /** "Error - hall sensor (T)" as a sentence; null unless its cause is an open part on [deviceType]. */
+    private fun errorCause(serverLabel: String, deviceType: String?): String? {
+        val sentence = ErrorCauseLabels[serverLabel.substringBefore(CAUSE_SEPARATOR)] ?: return null
+        val cause = openParts(serverLabel.substringAfter(CAUSE_SEPARATOR, ""), deviceType) ?: return null
+        return resources.getString(sentence, cause)
+    }
+
+    /** [faults], separated by commas, with the open parts named; null when none of them is one. */
+    private fun openParts(faults: String, deviceType: String?): String? {
+        val parts = OpenPartLabels[deviceType?.lowercase(Locale.ROOT)] ?: return null
+        val names = faults.split(',').map(String::trim)
+        val labels = names.map { parts[it.lowercase(Locale.ROOT)] }
+        if (labels.all { it == null }) return null
+        return names.zip(labels) { name, label -> label?.let(resources::getString) ?: name }.joinToString()
+    }
+
     private fun translate(labels: Map<String, Int>, key: String, fallback: String): String =
         labels[key]?.let(resources::getString) ?: fallback
+
+    private companion object {
+        const val CAUSE_SEPARATOR = " - "
+    }
 }
 
 /** [ServerLabels] for the current configuration; a language change gives a new one. */

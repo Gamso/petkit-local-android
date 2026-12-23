@@ -34,4 +34,6 @@
     <string name="push_fault_hall_l">Hall sensor (L) fault</string>
     <string name="push_fault_hall_t">Hall sensor (T) fault</string>
     <string name="push_fault_hall_b">Hall sensor (B) fault</string>
+    <string name="push_fault_side_cover_open">the side cover is not closed</string>
+    <string name="push_fault_waste_bin_out">the waste bin is not in place</string>
 </resources>
