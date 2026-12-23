@@ -314,6 +314,24 @@ class LitterWorkTest {
         assertNull(seen.last())
     }
 
+    @Test
+    fun `dumping opens the guide until its steps are known, and while one is under way`() {
+        fun work(device: Device = puraMax, care: LitterCare = LitterCare()) =
+            LitterWork.of(device, care, maintenance = null, now = now)
+        assertEquals(true, work().opensDumpGuide("dump_litter"))
+        assertEquals(false, work().opensDumpGuide("maintenance_start"))
+        assertEquals(false, work(care = LitterCare(dumpStepsKnown = true)).opensDumpGuide("dump_litter"))
+        assertEquals(true, work(care = LitterCare(true, DumpRun(now))).opensDumpGuide("dump_litter"))
+        assertEquals(false, work(puraMax.copy(type = "t6")).opensDumpGuide("dump_litter"))
+    }
+
+    @Test
+    fun `adding litter is guided only where the box has every button it takes`() {
+        fun can(vararg keys: String) = LitterWork(puraMax.copy(actions = keys.map { action(it) })).canGuideAddingLitter
+        assertEquals(true, can("maintenance_start", "maintenance_stop", "level_litter", "pause"))
+        assertEquals(false, can("maintenance_start", "maintenance_stop"))
+    }
+
     private companion object {
         const val BOX = 1002L
     }

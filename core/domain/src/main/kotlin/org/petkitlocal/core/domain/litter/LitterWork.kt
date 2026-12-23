@@ -39,11 +39,31 @@ data class LitterWork(
     /** The steps were followed to the end once: a short confirmation is enough. */
     val dumpStepsKnown: Boolean = false,
 ) {
+    /**
+     * Whether the button [actionKey] opens the step-by-step guide: the first times, and while an
+     * emptying is under way. A model without verified steps keeps its plain confirmation.
+     */
+    fun opensDumpGuide(actionKey: String): Boolean =
+        actionKey == DumpProcedures.ACTION && procedure != null && (dump != null || !dumpStepsKnown)
+
+    /** Whether the box has every button the "Add litter" guide presses. */
+    val canGuideAddingLitter: Boolean
+        get() = listOf(MaintenanceRules.START, MaintenanceRules.STOP, LEVEL).all { key ->
+            device.actions.any { it.key == key }
+        }
+
+    /** Something to show besides the box's status. */
+    val isShown: Boolean
+        get() = cycle != null || maintenance != null || dump != null
+
     /** Something here changes with time alone. */
     internal val isCounting: Boolean
         get() = timing?.elapsed != null || maintenanceFor != null || dump is DumpStage.Asked
 
     companion object {
+        /** The key of the action that evens out the litter. */
+        const val LEVEL = "level_litter"
+
         fun of(device: Device, care: LitterCare, maintenance: Maintenance?, now: Instant): LitterWork {
             val cycle = LitterCycleRules.followed(device)
             return LitterWork(
@@ -83,11 +103,12 @@ class ObserveLitterWorkUseCase @Inject constructor(
                 emit(null)
                 return@transformLatest
             }
-            do {
+            while (currentCoroutineContext().isActive) {
                 val work = LitterWork.of(device, care, maintenance, clock.instant())
                 emit(work)
+                if (!work.isCounting) break
                 delay(TICK_MS)
-            } while (work.isCounting && currentCoroutineContext().isActive)
+            }
         }.distinctUntilChanged()
     }
 

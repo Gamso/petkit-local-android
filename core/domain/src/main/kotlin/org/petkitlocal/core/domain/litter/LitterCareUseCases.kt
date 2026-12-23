@@ -78,9 +78,6 @@ class FinishDumpUseCase @Inject constructor(private val care: LitterCareReposito
     }
 }
 
-/** A box left in maintenance, and how long ago the server says it started. */
-data class ForgottenMaintenance(val device: Device, val since: Instant)
-
 /**
  * When to remind the user of a box in maintenance: once per maintenance, [REMINDER_AFTER]
  * [MaintenanceRules.REMINDER_AFTER] after it started. Without a start (an older server) there is
@@ -95,3 +92,11 @@ object MaintenanceReminders {
         return Duration.between(now, since + MaintenanceRules.REMINDER_AFTER).coerceAtLeast(Duration.ZERO)
     }
 }
+
+/** What the litter box page and its guides do with [LitterWork], together: each needs them all. */
+class LitterWorkUseCases @Inject constructor(
+    val observe: ObserveLitterWorkUseCase,
+    val trackDump: TrackDumpUseCase,
+    val finishDump: FinishDumpUseCase,
+    val forgetRequest: ForgetMaintenanceRequestUseCase,
+)
