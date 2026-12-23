@@ -110,6 +110,28 @@ data class DeviceSummary(
     val connection: String,
     @SerialName("parent_id") val parentId: Int?,
     val accessories: List<AccessoryRef>,
+    val cycle: LitterCycle?,
+    @SerialName("last_cycle") val lastCycle: LitterCycleEnd?,
+)
+
+/** What a litter box is doing now, by the server's clock. */
+@Serializable
+data class LitterCycle(
+    val mode: String,
+    val phase: String,
+    @SerialName("pause_reason") val pauseReason: String?,
+    @SerialName("started_at") val startedAt: Double?,
+    @SerialName("typical_duration_sec") val typicalDurationSec: Int?,
+)
+
+/** How its last cycle ended. */
+@Serializable
+data class LitterCycleEnd(
+    val mode: String,
+    val result: String,
+    @SerialName("started_at") val startedAt: Double?,
+    @SerialName("ended_at") val endedAt: Double,
+    @SerialName("duration_sec") val durationSec: Int?,
 )
 
 @Serializable
@@ -137,6 +159,8 @@ data class DeviceDetail(
     val connection: String,
     @SerialName("parent_id") val parentId: Int?,
     val accessories: List<AccessoryRef>,
+    val cycle: LitterCycle?,
+    @SerialName("last_cycle") val lastCycle: LitterCycleEnd?,
     val serial: String?,
     val entities: List<EntityDto>,
     val actions: List<ActionDto>,

@@ -122,7 +122,12 @@ class MockDevice(
 
     /** The job that returns the device to idle after an action or a cycle. */
     var busyJob: Job? = null
-    val isBusy: Boolean get() = busyJob?.isActive == true
+
+    /** Doing something: a job under way, or a litter box's cycle, paused and maintenance included. */
+    val isBusy: Boolean get() = busyJob?.isActive == true || mechanism.cycle != null
+
+    /** A litter box's drum: the cycle it is in, how the last one ended. */
+    val mechanism = Mechanism()
 
     val isLitter get() = model.kind == "litter_box"
     val isFeeder get() = model.kind == "feeder"
@@ -163,6 +168,8 @@ class MockDevice(
             connection = if (isAccessory) "ble" else "wifi",
             parentId = parent?.id,
             accessories = accessories.map { AccessoryRef(it.id, it.type, it.model.kind) },
+            cycle = mechanism.cycle,
+            lastCycle = mechanism.lastCycle,
         )
 
     /**
@@ -206,6 +213,8 @@ class MockDevice(
             connection = s.connection,
             parentId = s.parentId,
             accessories = s.accessories,
+            cycle = s.cycle,
+            lastCycle = s.lastCycle,
             serial = serial,
             entities = entities(),
             actions = model.actions.map { ActionDto(it.key, it.name, it.destructive, it.description) },
