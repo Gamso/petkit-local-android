@@ -1,0 +1,106 @@
+# Adds the checksums a Dependabot pull request lacks. Dependabot raises a version in
+# gradle/libs.versions.toml but cannot write gradle/verification-metadata.xml, so Gradle refuses
+# the new artifacts and every job of ci.yml and e2e.yml fails. This builds the pull request,
+# writes the missing entries (scripts/verification-metadata.py) and pushes them to its branch,
+# where the other workflows start again.
+#
+# It runs code nobody has reviewed yet, the new version of a plugin or a library, so it is two
+# jobs: `generate` runs that code with a read-only token and no secret; `push` runs none of it,
+# takes only the metadata file and holds the key. The checksums are those of the first download:
+# they say the artifacts did not change since, not that the new version is safe. That is still
+# for whoever merges to judge.
+#
+# Repository setting this needs: a deploy key with write access, whose private half is the
+# DEPENDABOT_PUSH_KEY secret of *Dependabot* (Settings > Secrets and variables > Dependabot: a
+# run Dependabot starts does not see the Actions secrets). A push made with the default
+# GITHUB_TOKEN would not start the other workflows. Without the key, the file is left as the
+# run's artifact, to commit by hand. How to set it up: docs/ARCHITECTURE.md §7.
+name: dependency-verification
+
+on:
+  pull_request:
+    paths:
+      - gradle/libs.versions.toml
+
+concurrency:
+  group: dependency-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    # The actor too: this workflow's own push, or a person's, must not start it again.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      changed: ${{ steps.metadata.outputs.changed }}
+    steps:
+      # The branch as Dependabot wrote it, not merged with main: the file goes back to it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+      # No setup-gradle: what its cache already holds, Gradle would leave out of the file.
+      - name: Write the missing entries
+        id: metadata
+        run: |
+          python3 scripts/verification-metadata.py
+          if git diff --quiet -- gradle/verification-metadata.xml; then
+            echo "::notice::Every artifact is already listed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- gradle/verification-metadata.xml
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Keep the file
+        if: always() && steps.metadata.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata
+          path: gradle/verification-metadata.xml
+          retention-days: 14
+
+  push:
+    needs: generate
+    if: needs.generate.outputs.changed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Look for the key
+        id: key
+        env:
+          KEY: ${{ secrets.DEPENDABOT_PUSH_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error::No DEPENDABOT_PUSH_KEY among the Dependabot secrets: commit this run's verification-metadata artifact by hand (docs/ARCHITECTURE.md §7)."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          ssh-key: ${{ secrets.DEPENDABOT_PUSH_KEY }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verification-metadata
+          path: ${{ runner.temp }}/metadata
+      # [dependabot skip] lets Dependabot go on rebasing the branch, which starts this again.
+      # A plain push: refused if the branch moved meanwhile, and the newer run takes over.
+      - name: Push the file to the pull request
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cp "$RUNNER_TEMP/metadata/verification-metadata.xml" gradle/verification-metadata.xml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle/verification-metadata.xml
+          git commit -m "Add the new versions to the dependency verification metadata [dependabot skip]" \
+            -m "Written by scripts/verification-metadata.py: $RUN"
+          git push origin "HEAD:refs/heads/$BRANCH"

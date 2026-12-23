@@ -235,6 +235,7 @@ Rules:
 | `e2e-real-server.yml` | nightly and on demand | **e2e (real server)**: the same suite against the petkit-local container (`dev` image), mock-only tests skipped | < 30 min |
 | `release.yml` | tag `v*` (`vMAJOR.MINOR.PATCH`) | **version** from the tag · then `ci.yml` and `e2e.yml` called as they are (static, unit, compose, build, e2e, smoke) and, meanwhile, **apk**: the release APK (R8) with the tag's version, signed with the release key from the secrets (no key, no release) and its signature checked · once all passed, **publish**: a GitHub release with generated notes, `petkit-local-<version>.apk` and its `.sha256`. Only publish may write to the repository, and it never sees the key. How to cut one: `docs/RELEASING.md` | < 30 min |
 | `contract-refresh.yml` | weekly and on demand | fetch `openapi.yaml` from the latest petkit-local release; if it changed, open a pull request so the contract tests run against it | — |
+| `dependency-verification.yml` | Dependabot's pull requests that change `gradle/libs.versions.toml` | **generate**: a full build from an empty Gradle home that writes the missing checksums, without a secret · then **push**: the metadata file alone, to the pull request's branch, where `ci.yml` and `e2e.yml` start again | < 60 min |
 
 - **The nightly takes the server as it is now**: the floating `dev` tag of petkit-local's latest
   published main, not a pin, so a drift between the app, the mock and the server shows up the
@@ -244,6 +245,20 @@ Rules:
 - **Supply chain**: actions pinned by SHA; Dependabot for Gradle (version catalog), GitHub
   Actions and the mock image's base images (`.github/dependabot.yml`); dependency verification
   (`gradle/verification-metadata.xml`) so Gradle refuses an artifact whose checksum changed.
+  A new version needs its entries there: `python3 scripts/verification-metadata.py` adds them, by
+  hand or in `dependency-verification.yml` for Dependabot, and fails if a listed checksum changed.
+  A generated entry says the artifact is the one first downloaded, not that the version is safe:
+  that is for the review of the pull request.
+- **The key of `dependency-verification.yml`**: a deploy key of this repository with write access,
+  its private half in the `DEPENDABOT_PUSH_KEY` secret of Dependabot (not of Actions, which a run
+  started by Dependabot cannot read). Without it the run fails at the push and leaves the file as
+  its artifact. To set it up, then delete the two local files:
+
+  ```sh
+  ssh-keygen -t ed25519 -N "" -C dependabot-metadata -f dependabot-metadata
+  gh repo deploy-key add dependabot-metadata.pub --allow-write --title "Dependabot metadata"
+  gh secret set DEPENDABOT_PUSH_KEY --app dependabot < dependabot-metadata
+  ```
 - **Required checks** on `main`: static, unit, compose, build, e2e, smoke.
 
 ## 8. ADRs to write at project start

@@ -52,7 +52,8 @@ runs on JDK 25 (`gradle/gradle-daemon-jvm.properties`) and finds it through `JAV
 usual install locations; Android Studio's bundled JBR 25 works. The app itself is compiled to
 Java 17 bytecode. Gradle installs the SDK platform it needs if it is missing. All versions are pinned in
 `gradle/libs.versions.toml`, and every downloaded artifact is checked against
-`gradle/verification-metadata.xml`.
+`gradle/verification-metadata.xml`; `python3 scripts/verification-metadata.py` adds a new version's
+checksums to it.
 
 ```sh
 ./gradlew assembleDebug                  # app/build/outputs/apk/debug/
