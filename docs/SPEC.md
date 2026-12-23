@@ -85,6 +85,8 @@ screen).
   - the family's headline figure: visits today for a litter box, portions served for a feeder, water level for a fountain;
   - a 24-hour strip of the day's events;
   - a status band at the bottom: idle, busy, offline, error.
+- **A litter box in maintenance** has a card of its own above the grid: since when, that it will
+  not clean, and "Exit maintenance". Its status band is orange: a chosen state, not a fault.
 - **Pets** row: avatar, weight, visits today.
 - Pull to refresh. Live updates while open.
 
@@ -119,6 +121,32 @@ screen).
   D4SH, W7H) since the server offers it there: behind More, last, confirmed, its description
   saying the device goes off line for about a minute and that a running meal or cleaning is cut
   short. The page then shows the device off line until it reports again.
+- **What the box is doing** (issue #155, petkit-local#197), in one card under the status line,
+  from the cycle the server reports (`DeviceDetail.cycle`, `last_cycle`), whoever started it:
+  - *Cleaning, emptying, leveling*: how long it has run and, once the server knows how long that
+    box usually takes, a bar and the time left, always called an estimate. Without a start the
+    card says neither. Paused, it says why (a pet near, a pet inside, the cover) and offers
+    Resume. Times are the server's; a phone whose clock is behind never shows a negative one.
+  - *Maintenance*: an orange banner, since when, and "Exit maintenance", which is also first in
+    the action sheet. The request is "sent" until the box says so; it is then leaving (the drum
+    goes back to its place) before it is out. After 60 seconds without a word from the box, the
+    banner says that it did not confirm, and offers to try again.
+  - *An emptying*, from the request until the user says that the remover is off (below).
+  - An older server sends no cycle: no progress, and the maintenance banner comes from
+    `device_status` alone, without a time.
+- **Emptying the litter** needs hands: PetKit's magnetic remover has to be clipped on the sifter
+  before, and taken off after. No box reports it, so the app asks and never claims to have checked.
+  - A five-step guide, one screen each with a drawing: a new bag, the remover on, empty, wait, the
+    remover off. It can be left and found again where it was; it is offered for the models whose
+    manual was read (`DumpProcedures`: Pura Max, Pura Max 2, Purobot Max Pro 2). The others keep
+    the plain confirmation.
+  - Once an emptying went to its end from this phone, a short confirmation replaces the guide:
+    what to have done before and to do after, with "See the steps again".
+  - Afterwards the card asks for the remover to be taken off until "Done", and offers to clean the
+    drum (maintenance) or to add litter. An emptying that stopped, or found the bin full, says so
+    and offers to start again.
+- **Adding litter** (behind More, on the maintenance banner and after an emptying): enter
+  maintenance, pour, end it, level. Each step moves on when the box reports it, not on the tap.
 - Settings (gear): every settable entity, grouped, with the type-appropriate control. Facial
   recognition (`ai_recognition`) is one of them, on a device that does it: petkit-local's own
   setting, `delivered: local`.
@@ -337,6 +365,9 @@ screen).
     user can mute them in system settings too.
   - A low-importance ongoing notification, on its own channel, shows that the connection is up;
     Android requires it, and the user can hide that channel.
+  - One reminder is the phone's own (ADR 0009): a litter box still in maintenance half an hour
+    after it started, once, on its own channel, with "Exit maintenance" on the notification. It
+    needs a server that says since when, and a phone that heard of the maintenance.
   - After a network loss or a reboot, the alerts missed meanwhile are delivered on reconnection.
 - **Accessibility.** Contrast ≥ 4.5:1, touch targets ≥ 48 dp, TalkBack labels on every
   icon-only control, dynamic font size, no information carried by colour alone.

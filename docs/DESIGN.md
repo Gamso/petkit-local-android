@@ -135,12 +135,15 @@ white silhouette (`push`, `ic_notification`). The 512 px rendering is `docs/icon
 | `AlertBanner` | Home | Warning container, one line, chevron to the device |
 | `PetChip` | Home, Pets | Avatar (photo or initial on pet colour), name, weight, visits today |
 | `DeviceHero` | Litter, Feeder, Fountain | With the model's photo: the photo fills the hero, each `HotspotPill` right beside a dot on its part (positions per photo, `PhotoSpots`), kept inside the frame, overlapping pills pushed apart, a part the photo does not place under it. Without one: the family's drawing with the pills on either side, positions defined per family in a small layout table |
+| `LitterWorkCards` | Litter | What the box is at, one card per matter: `CycleCard` (progress bar only with an estimate), the maintenance banner and the emptying's card on `warningContainer`: orange, not red, for a state the user chose. Titles are polite live regions for TalkBack |
+| `MaintenanceCard` | Home | The same banner for a box in maintenance, opening its page, with "Exit maintenance" |
+| `GuideScaffold` | Litter (emptying, adding litter) | One step per screen: a segment per step ("Step 2 of 5" in words), the drawing, a heading, a sentence, what the step follows, and its buttons at the bottom, full width. Scrolls from the top when it does not fit. Knows nothing of litter, for the next guide |
 | `HotspotPill` | Device pages | Label and value, a dot on the illustrated part, colour by state, tappable |
 | `ModeChip` | Device header | Shows an on/off mode from a switch entity; on a fountain, only the features that are on, after its battery |
 | `StatCompareTile` | Device (litter box, W7H, camera feeder), Pet | Big figure and the change since yesterday: a neutral arrow (Material Symbol, never a good/bad colour) and the amount, read in words by TalkBack ("2 more than yesterday") |
 | `DayStemChart` | Litter, Fountain (W7H), camera feeder | 24 h × duration: a stem from the axis per visit, drink or meal eaten, capped with a dot in its pet's colour (unknown pet neutral); events close in time are spread a few dp apart; a drink or meal eaten with no duration a hollow mark on the axis; pet filter; on a camera feeder, inside its Today card, under the tiles |
 | `ActionSheet` | Device pages | Pull handle, 4 actions per row, primary action filled; none when the device has no everyday action and every other one is on a part's pill; on a fountain whose mode can be set, the row is its mode (the reported one filled and bold, a tapped one with a spinner until reported), actions behind More; behind More, an action the server describes has that description under its name in `onSurfaceMuted` body text (`ActionDescription`), as it has under its button on a part's dialog |
-| `ConfirmDialog` | Destructive actions | Explains the effect (the action's description first, when the server gives one), danger-coloured confirm |
+| `ConfirmDialog` | Destructive actions | Explains the effect (the action's description first, when the server gives one), danger-coloured confirm; a slot for more, such as an emptying's before and after |
 | `TimelineRow` | History, device activity | Time rail, icon or pet avatar, title, details, media thumbnails; on a device page, one row per visit, drink or meal (photo, else initial on the pet's colour, else a paw) with the steps that followed indented under a dotted connector, a failed one in `danger` with its reason; on the feeder's day, a meal's portions per hopper in the hopper's colour and the event's clip as a thumbnail at the end, nothing when it has none |
 | `DayStrip` | History | 7 days, selected one filled |
 | `FilterChips` | History, feeder's day | Single-select; the feeder's day counts each chip ("Meals 4") |
@@ -170,6 +173,13 @@ Max 3) keeps the drawing, never another generation's photo (`DevicePhoto.of`).
 
 **Drawings**: simple line-and-fill drawings, one per family (litter box, feeder, fountain, camera
 litter box), with anchor points for hotspots; what a model without a photo shows.
+
+**Guides** (issue #155): our own line drawings of a litter box, drawn in code
+(`LitterGuideDrawing`) from the theme's colours: the box in outline, what to act on in the accent
+colour with an arrow for the gesture, trouble in the warning colour. They show the gesture, not
+the model, copy nothing from PetKit's manuals, and are decoration for TalkBack: the heading and
+the sentence say it all. In French the magnetic litter remover is the "extracteur magnétique", a
+working name.
 
 ## Copy
 

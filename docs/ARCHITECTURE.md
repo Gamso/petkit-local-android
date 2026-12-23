@@ -79,6 +79,7 @@ in CI fails the build if a feature imports a data-layer package.
   - `TalkRepository`
   - `SettingsRepository`
   - `DrinkSyncRepository` and `FountainBluetooth` (a CTW3's drink history, ADR 0008)
+  - `LitterCareRepository` (what the phone alone knows of an emptying and a maintenance, ADR 0009)
 - **Use cases**: one public `operator fun invoke`, one job each:
   - `SignInUseCase`, `ObserveDevicesUseCase`, `RunDeviceActionUseCase`, `SetEntityValueUseCase`,
     `ObserveTimelineUseCase`, `SaveFeedingPlanUseCase`, `ObservePetUseCase`…
@@ -201,6 +202,10 @@ ntfy app would to an ntfy server. The server side is petkit-local issue 89.
     History on the day it happened (an event), through a link in an explicit intent to the app's
     own activity, which has no intent filter for it.
   - The connection's own ongoing notification sits on a separate, minimum-importance channel.
+- **The maintenance reminder** (ADR 0009) does not come through the socket. While notifications
+  are on, `MaintenanceReminderController` keeps one inexact alarm at the earliest reminder due
+  (`PlanMaintenanceReminderUseCase`); `MaintenanceReceiver` refreshes the devices, shows what is
+  still true, and carries "Exit maintenance".
 
 ## 6. Testing
 
@@ -271,3 +276,4 @@ Rules:
 6. Push through UnifiedPush and ntfy, no Firebase (superseded by 7).
 7. Notifications over the app's own connection to petkit-local.
 8. A CTW3's drink history over the phone's own Bluetooth.
+9. What a litter box cannot say is kept by the phone, and its maintenance reminded of there.
