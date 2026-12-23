@@ -19,7 +19,6 @@ import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.device.ObserveDeviceUseCase
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
 import org.petkitlocal.core.domain.device.RefreshDevicesUseCase
-import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.home.DeviceStatus
 import org.petkitlocal.core.domain.repository.CommandDelivery
@@ -29,6 +28,7 @@ import org.petkitlocal.core.testing.FakeDeviceRepository
 import org.petkitlocal.core.testing.FakeLiveUpdatesRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
+import org.petkitlocal.core.testing.runDeviceAction
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.common.CommandResult
@@ -51,7 +51,7 @@ class GenericDeviceViewModelTest {
         ObserveDeviceUseCase(devices),
         ObserveLiveUpdatesUseCase(live),
         RefreshDevicesUseCase(devices),
-        RunDeviceActionUseCase(commands),
+        runDeviceAction(commands),
         SetEntityValueUseCase(commands),
         Household.clock,
     )
