@@ -2,9 +2,12 @@ package org.petkitlocal.core.designsystem.component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +33,9 @@ import org.petkitlocal.core.designsystem.theme.PkTheme
  * first seemed lost) would otherwise land on the confirm button, which can sit where that button
  * was, and confirm what the user never read. It looks the same meanwhile; its test tag says when
  * it takes taps ([PkConfirmTestTags]).
+ *
+ * [details] go between the message and the buttons, scrolling with the message when the dialog
+ * is short of room: what to check first, a way to more help.
  */
 @Composable
 fun PkConfirmDialog(
@@ -40,6 +46,7 @@ fun PkConfirmDialog(
     onDismiss: () -> Unit,
     dismissLabel: String = stringResource(R.string.pk_cancel),
     armDelayMillis: Long = 0L,
+    details: @Composable ColumnScope.() -> Unit = {},
 ) {
     var armed by remember { mutableStateOf(armDelayMillis <= 0L) }
     if (!armed) {
@@ -57,6 +64,7 @@ fun PkConfirmDialog(
             onDismiss = onDismiss,
             dismissLabel = dismissLabel,
             confirmArmed = armed,
+            details = details,
         )
     }
 }
@@ -78,6 +86,7 @@ fun PkConfirmDialogContent(
     modifier: Modifier = Modifier,
     dismissLabel: String = stringResource(R.string.pk_cancel),
     confirmArmed: Boolean = true,
+    details: @Composable ColumnScope.() -> Unit = {},
 ) {
     Surface(
         shape = PkTheme.shapes.dialog,
@@ -90,7 +99,13 @@ fun PkConfirmDialogContent(
             modifier = Modifier.padding(PkTheme.spacing.xl),
         ) {
             Text(title, style = PkTheme.typography.titleLarge)
-            Text(message, style = PkTheme.typography.bodyMedium, color = PkTheme.colors.onSurfaceMuted)
+            Column(
+                verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.s),
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            ) {
+                Text(message, style = PkTheme.typography.bodyMedium, color = PkTheme.colors.onSurfaceMuted)
+                details()
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(
                     PkTheme.spacing.xs,

@@ -39,3 +39,14 @@ fun formatTimeOfDay(instant: Instant, zone: ZoneId, locale: Locale): String =
 /** A day as the locale writes it, with the month in words: `Nov 15, 2026`, `15 nov. 2026`. */
 fun formatDate(date: LocalDate, locale: Locale): String =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date)
+
+/** When something started, seen from [today]: the time alone the same day, else the date with it. */
+fun formatSince(instant: java.time.Instant, today: LocalDate, zone: ZoneId, locale: Locale): String {
+    val at = instant.atZone(zone)
+    val format = if (at.toLocalDate() == today) {
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
+    } else {
+        DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT)
+    }
+    return format.withLocale(locale).format(at)
+}

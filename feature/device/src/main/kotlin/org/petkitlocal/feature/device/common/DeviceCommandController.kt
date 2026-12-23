@@ -63,6 +63,7 @@ data class CommandFeedback(val subject: CommandSubject, val result: CommandResul
  * nothing here changes what the screen says the device is doing; the cache does that when the
  * server's answer or the device's next report arrives.
  */
+@Suppress("TooManyFunctions") // One per thing a screen does with a command.
 class DeviceCommandController(
     private val scope: CoroutineScope,
     private val deviceId: Long,
@@ -89,6 +90,11 @@ class DeviceCommandController(
         val action = mutableState.value.confirming ?: return
         mutableState.update { it.copy(confirming = null) }
         send(action, confirmed = true)
+    }
+
+    /** An action whose page has already asked: a guide's step is its own confirmation. */
+    fun onConfirmed(action: DeviceAction) {
+        if (action.key !in mutableState.value.sending) send(action, confirmed = true)
     }
 
     fun onDismissConfirmation() {
