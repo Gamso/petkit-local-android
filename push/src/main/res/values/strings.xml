@@ -10,6 +10,7 @@
     <string name="push_channel_food_low">Food running out</string>
     <string name="push_channel_consumable">Consumables</string>
     <string name="push_channel_offline">Device offline</string>
+    <string name="push_channel_maintenance">Litter box left in maintenance</string>
     <string name="push_channel_other">Other alerts</string>
 
     <!-- The ongoing notification. -->
@@ -61,4 +62,13 @@
     <string name="push_liquid_low_text">Refill the deodorizer liquid of %1$s.</string>
     <string name="push_other_title">Alert from your server</string>
     <string name="push_other_text">%1$s: open Patoune to see it.</string>
+
+    <!-- The phone's own reminder of a box left in maintenance. %1$s is its name, or a time. -->
+    <string name="push_maintenance_title">%1$s is still in maintenance</string>
+    <string name="push_maintenance_text">Since %1$s. It will not clean until the maintenance is ended.</string>
+    <string name="push_maintenance_unchecked">Since %1$s, as last known: your server cannot be reached to check.</string>
+    <string name="push_maintenance_exit">Exit maintenance</string>
+    <string name="push_maintenance_exiting">Request sent. The box stays out of service until it confirms.</string>
+    <string name="push_maintenance_unconfirmed">The box has not confirmed that it left maintenance. Check that it is on and connected.</string>
+    <string name="push_maintenance_not_sent">The request could not be sent: your server did not take it.</string>
 </resources>

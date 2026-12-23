@@ -163,7 +163,8 @@ class NotificationPosterTest {
         assertEquals(NotificationManager.IMPORTANCE_HIGH, channels["kind_feed_failed"])
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channels["kind_consumable"])
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channels[NotificationChannels.OTHER])
-        assertEquals(9, channels.size)
+        assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channels[NotificationChannels.MAINTENANCE])
+        assertEquals(10, channels.size)
         assertEquals("Litter box visits", manager.getNotificationChannel("kind_toilet").name)
     }
 

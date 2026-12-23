@@ -1,8 +1,6 @@
 package org.petkitlocal.core.domain.litter
 
 import java.time.Clock
-import java.time.Duration
-import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -75,21 +73,6 @@ class FinishDumpUseCase @Inject constructor(private val care: LitterCareReposito
     suspend operator fun invoke(deviceId: Long, stage: DumpStage?) {
         val toTheEnd = stage is DumpStage.Ended && stage.outcome != DumpOutcome.Stopped
         care.update(deviceId) { it.copy(dump = null, dumpStepsKnown = it.dumpStepsKnown || toTheEnd) }
-    }
-}
-
-/**
- * When to remind the user of a box in maintenance: once per maintenance, [REMINDER_AFTER]
- * [MaintenanceRules.REMINDER_AFTER] after it started. Without a start (an older server) there is
- * nothing to count from, and no reminder.
- */
-object MaintenanceReminders {
-    /** How long until [device] is worth a reminder, zero when it is now; null when it is not. */
-    fun dueIn(device: Device, care: LitterCare, now: Instant): Duration? {
-        val on = MaintenanceRules.reported(device)?.takeIf { it.stage == MaintenanceStage.On }
-        val since = on?.since ?: return null
-        if (since == care.remindedMaintenance) return null
-        return Duration.between(now, since + MaintenanceRules.REMINDER_AFTER).coerceAtLeast(Duration.ZERO)
     }
 }
 
