@@ -15,6 +15,8 @@ import org.petkitlocal.core.domain.DayOnlyTimeline
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.ListOnlyPets
 import org.petkitlocal.core.domain.Outcome
+import org.petkitlocal.core.domain.litter.MaintenanceRequests
+import org.petkitlocal.core.domain.litter.ObserveMaintenanceUseCase
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceFamily
 import org.petkitlocal.core.domain.model.DeviceTransport
@@ -42,7 +44,13 @@ class HomeUseCasesTest {
         devices.state.value = listOf(device(1))
         pets.state.value = listOf(Pet(1, "Mochi", listOf(1), null, 4200.0, false, null))
 
-        val overview = ObserveHomeUseCase(devices, pets, timeline, clock)(LocalDate.of(2026, 11, 15)).first()
+        val overview = ObserveHomeUseCase(
+            devices,
+            pets,
+            timeline,
+            ObserveMaintenanceUseCase(MaintenanceRequests(clock)),
+            clock,
+        )(LocalDate.of(2026, 11, 15)).first()
 
         assertEquals(listOf(1L), overview.devices.map { it.device.id })
         assertEquals(listOf("Mochi"), overview.pets.map { it.pet.name })

@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.Outcome
+import org.petkitlocal.core.domain.litter.followNothing
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.DeviceFamily
@@ -121,7 +122,7 @@ class DeviceRulesTest {
     @Test
     fun `a destructive action is sent only once confirmed, and then with confirm`() = runTest {
         val commands = RecordingCommands()
-        val run = RunDeviceActionUseCase(commands)
+        val run = RunDeviceActionUseCase(commands, followNothing())
         val drain = DeviceAction("fountain_drain", "Drain", destructive = true)
         val flush = DeviceAction("fountain_flush", "Flush", destructive = false)
 

@@ -2,6 +2,7 @@ package org.petkitlocal.core.domain.home
 
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import org.petkitlocal.core.domain.litter.Maintenance
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceFamily
 import org.petkitlocal.core.domain.model.Entity
@@ -34,8 +35,15 @@ object HomeRules {
      *
      * @param dayItems the cards of the local day being shown (today), any device.
      * @param zone the phone's time zone, which places each card on the 24-hour strip.
+     * @param maintenance the litter boxes in maintenance, by device id.
      */
-    fun overview(devices: List<Device>, pets: List<Pet>, dayItems: List<TimelineItem>, zone: ZoneId): HomeOverview {
+    fun overview(
+        devices: List<Device>,
+        pets: List<Pet>,
+        dayItems: List<TimelineItem>,
+        zone: ZoneId,
+        maintenance: Map<Long, Maintenance> = emptyMap(),
+    ): HomeOverview {
         val byDevice = dayItems.groupBy { it.deviceId }
         val byId = devices.associateBy { it.id }
         return HomeOverview(
@@ -47,6 +55,7 @@ object HomeRules {
                     status = status(device),
                     dayEvents = dayEvents(items, zone),
                     relay = device.parentId?.takeIf { device.isAccessory }?.let(byId::get)?.modelName,
+                    maintenance = maintenance[device.id],
                 )
             },
             pets = pets.mapIndexed { index, pet ->
