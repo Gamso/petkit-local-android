@@ -121,6 +121,7 @@ private fun NotificationSocketMessageDto.Delivery.toDomain() = ServerNotificatio
     petId = message.petId,
     code = message.code,
     time = Instant.ofEpochSecond(message.ts),
+    faults = message.faults,
 )
 
 /**

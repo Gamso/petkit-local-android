@@ -220,6 +220,24 @@ class NotifySocketTest {
         }
 
     @Test
+    fun `a full bin is a consumable, and a fault names the device's flag`() =
+        mockTest { _, api ->
+            api.notifications {
+                incoming.next()
+                api.client.control(HttpMethod.Post, "/devices/${Seed.T3}/error")
+                val full = incoming.next()["message"]!!.jsonObject
+                assertEquals("consumable", full["kind"]!!.jsonPrimitive.content)
+                assertEquals("boxFull", full["code"]!!.jsonPrimitive.content)
+                assertEquals("[]", full["faults"].toString())
+
+                api.client.control(HttpMethod.Post, "/devices/${Seed.D4SH}/error", """{"message":"Dispensing blocked","fault":"blk_d"}""")
+                val fault = incoming.next()["message"]!!.jsonObject
+                assertEquals("error", fault["kind"]!!.jsonPrimitive.content)
+                assertEquals("""["blk_d"]""", fault["faults"].toString())
+            }
+        }
+
+    @Test
     fun `a bad after, a plain GET and no session are refused before any upgrade`() =
         mockTest { _, api ->
             assertEquals(401, api.get("/notifications/ws").status)

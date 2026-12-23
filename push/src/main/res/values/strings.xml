@@ -31,6 +31,8 @@
     <string name="push_feed_failed_text">%1$s could not serve a meal.</string>
     <string name="push_error_title">Device fault</string>
     <string name="push_error_text">%1$s reports a fault.</string>
+    <!-- %2$s: one or more faults from strings_faults.xml, joined by commas. -->
+    <string name="push_error_text_named">%1$s: %2$s.</string>
     <string name="push_offline_title">Device offline</string>
     <string name="push_offline_text">%1$s stopped answering the server.</string>
     <string name="push_food_low_title">Food running out</string>

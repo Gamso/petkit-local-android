@@ -315,7 +315,7 @@ Under `/mock`, no authentication, JSON in and out. It is meant for the app's end
 | `POST /mock/devices/{id}/meal` | `amount?`, `amount1?`, `amount2?` | A feeder serves a meal. |
 | `POST /mock/devices/{id}/drink` | `pet_id?`, `duration_sec?` | A drink at a fountain. |
 | `POST /mock/devices/{id}/eat` | `pet_id?`, `duration_sec?` | A cat eating at a camera feeder (422 on any other device): an "Eating done" card, timed. |
-| `POST /mock/devices/{id}/error` | `message?` (default `bin full`) | Error state and a fault card. |
+| `POST /mock/devices/{id}/error` | `message?` (default `bin full`), `fault?` | Error state and a fault card. The notification is an `error` naming the device's flag `fault` (`blk_d`), or the `boxFull` consumable when a litter box's message says full. |
 | `POST /mock/devices/{id}/error/clear` | | Clears it, with an "Error cleared" card. |
 | `POST /mock/devices/{id}/offline`, `/online` | | Sends a `device` message; an MQTT device falls back to `http` while offline. |
 | `POST /mock/devices/{id}/remove` | | Sends `device_removed`; a reset brings the device back. |

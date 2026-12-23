@@ -21,6 +21,8 @@ import org.petkitlocal.core.domain.DomainError
  *   or one a newer server added.
  * @property code what precisely happened, read with the device's type: an event code for an
  *   event, the state key that triggered a condition (`boxFull`, `food1`...), null for `offline`.
+ * @property faults for an error, what failed: the device's own flag names (`blk_d`), read with
+ *   its type. Empty when the device names nothing, and from a server that does not send them.
  */
 data class ServerNotification(
     val id: Long,
@@ -30,6 +32,7 @@ data class ServerNotification(
     val petId: Long?,
     val code: String?,
     val time: Instant,
+    val faults: List<String> = emptyList(),
 )
 
 /**

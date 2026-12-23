@@ -44,7 +44,8 @@ private fun notification(
     id: Long = 7,
     petId: Long? = null,
     replay: Boolean = false,
-) = ServerNotification(id, replay, kind, deviceId = PURA_MAX.id, petId = petId, code = code, time = LATE)
+    faults: List<String> = emptyList(),
+) = ServerNotification(id, replay, kind, deviceId = PURA_MAX.id, petId = petId, code = code, time = LATE, faults)
 
 /** The text of each kind, by the server's keys, in English and in French, on real resources. */
 @RunWith(RobolectricTestRunner::class)
@@ -83,6 +84,21 @@ class NotificationTextsTest {
     }
 
     @Test
+    fun `a fault the app knows is named, by the device's model`() {
+        fun text(device: Device?, vararg faults: String) =
+            texts.of(notification("error", faults = faults.toList()), NotificationSubject(device, petName = null)).text
+        val feeder = PURA_MAX.copy(type = "d4sh", modelName = "YumShare", family = DeviceFamily.Feeder)
+
+        assertEquals("YumShare: dispensing blocked.", text(feeder, "blk_d"))
+        assertEquals("YumShare: motor fault, clock fault.", text(feeder, "moto", "newFlag", "rtc_c"))
+        assertEquals("Pura Max: Hall sensor (T) fault.", text(PURA_MAX, "hallT"))
+        // Another model's flag, one without an established meaning, or a device not known here.
+        assertEquals("Pura Max reports a fault.", text(PURA_MAX, "blk_d"))
+        assertEquals("Pura Max reports a fault.", text(PURA_MAX, "falldown"))
+        assertEquals("A device reports a fault.", text(null, "blk_d"))
+    }
+
+    @Test
     fun `a key this app does not know yet still gives a notification`() {
         assertEquals("Something to see to", texts.of(notification("consumable", "newPart"), known).title)
         assertEquals("The hopper of Pura Max is empty.", texts.of(notification("food_low", "food3"), known).text)
@@ -107,6 +123,10 @@ class NotificationTextsTest {
         assertEquals(
             NotificationText("Panne d'appareil", "Pura Max signale une panne."),
             texts.of(notification("error"), known),
+        )
+        assertEquals(
+            "Pura Max : défaut du capteur à effet Hall (B).",
+            texts.of(notification("error", faults = listOf("hallB")), known).text,
         )
         assertEquals("Le réservoir 1 de Pura Max est vide.", texts.of(notification("food_low", "food1"), known).text)
         assertEquals(
