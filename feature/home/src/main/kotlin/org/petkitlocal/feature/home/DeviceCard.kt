@@ -301,6 +301,9 @@ private fun barColor(event: DayEvent, petColors: Map<Long, Int>, colors: PkColor
     }
 }
 
+/** What a named part takes in French, in half a screen, at 130 percent. */
+private const val ERROR_LINES = 4
+
 private val MAINTENANCE = DeviceStatus.Busy(BusyActivity.Working(LitterMode.MAINTENANCE))
 
 /** The band at the bottom of a card: a word for the state, never its colour alone. */
@@ -344,7 +347,8 @@ internal fun StatusBand(status: DeviceStatus, modifier: Modifier = Modifier) {
             statusLabel(status, rememberServerLabels()),
             style = PkTheme.typography.labelLarge,
             color = content,
-            maxLines = 1,
+            // An error says what to do ("the waste bin is not in place"): cut short, it would not.
+            maxLines = if (status is DeviceStatus.Error) ERROR_LINES else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
