@@ -1,14 +1,20 @@
-# Weekly update pull requests. Each one runs the full CI (static, unit, compose, build, e2e,
-# smoke) before it can be merged, so an upgrade that breaks the app is caught in its own PR.
+# Weekly update pull requests, on Sunday morning: opened around midnight, as they used to be, their
+# end-to-end tests ran across the change of day. Each one runs the full CI (static, unit, compose,
+# build, e2e, smoke) before it can be merged, so an upgrade that breaks the app is caught in its
+# own PR.
 # Nothing here is scanned until the files it watches exist; the Gradle project and the e2e
 # compose file arrive with milestone M0 (docs/ROADMAP.md).
 version: 2
 updates:
-  # Libraries and plugins, from the version catalog (gradle/libs.versions.toml).
+  # Libraries and plugins, from the version catalog (gradle/libs.versions.toml). Their checksums
+  # are added to each pull request by dependency-verification.yml.
   - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
+      day: sunday
+      time: "09:00"
+      timezone: Europe/Paris
     open-pull-requests-limit: 10
     groups:
       # AndroidX and Compose move together; one PR is easier to test than ten.
@@ -25,6 +31,9 @@ updates:
     directory: /mock-server
     schedule:
       interval: weekly
+      day: sunday
+      time: "09:00"
+      timezone: Europe/Paris
     groups:
       mock-server:
         patterns: ["*"]
@@ -37,6 +46,9 @@ updates:
     directory: /mock-server
     schedule:
       interval: weekly
+      day: sunday
+      time: "09:00"
+      timezone: Europe/Paris
     ignore:
       - dependency-name: eclipse-temurin
         update-types: ["version-update:semver-major"]
@@ -46,6 +58,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+      day: sunday
+      time: "09:00"
+      timezone: Europe/Paris
     groups:
       actions:
         patterns: ["*"]

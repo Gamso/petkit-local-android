@@ -26,7 +26,8 @@ These rules are binding for every contributor, human or agent.
 - **Build JDK 25, app bytecode 17, minSdk 29, target/compile 37.** Robolectric runs on SDK 37;
   screenshot tests on SDK 36 (SDK 37 renders blank images).
 - **Strict Gradle dependency verification**: a new dependency needs its entries in
-  `gradle/verification-metadata.xml`, generated from an empty Gradle cache.
+  `gradle/verification-metadata.xml`, generated from an empty Gradle cache by
+  `python3 scripts/verification-metadata.py` (a workflow runs it on Dependabot's pull requests).
 - **Every string in English and French**; server labels are translated by stable key
   (`ServerLabels`); `checkTranslations` fails on a missing French string. The app follows the
   phone's language: no in-app language switch.
