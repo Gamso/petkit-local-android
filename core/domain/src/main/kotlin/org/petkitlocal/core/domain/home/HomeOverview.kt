@@ -70,8 +70,8 @@ sealed interface DeviceStatus {
 
     data object Offline : DeviceStatus
 
-    /** [message] is the device's own error text, in English. */
-    data class Error(val message: String) : DeviceStatus
+    /** [message] is the device's own error text, in English or in fault names a [deviceType] gives a meaning to. */
+    data class Error(val message: String, val deviceType: String? = null) : DeviceStatus
 }
 
 sealed interface BusyActivity {
@@ -108,8 +108,8 @@ enum class DayEventType {
 data class DeviceAlert(val deviceId: Long, val deviceName: String, val kind: AlertKind)
 
 sealed interface AlertKind {
-    /** The device reports an error: [message] is its text, in English. */
-    data class Error(val message: String) : AlertKind
+    /** The device reports an error: [message] and [deviceType] are [DeviceStatus.Error]'s. */
+    data class Error(val message: String, val deviceType: String? = null) : AlertKind
 
     data object Offline : AlertKind
 

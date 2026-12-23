@@ -100,7 +100,7 @@ object HomeRules {
 
     fun status(device: Device): DeviceStatus {
         if (!device.online) return DeviceStatus.Offline
-        device.errorText()?.let { return DeviceStatus.Error(it) }
+        device.errorText()?.let { return DeviceStatus.Error(it, device.type) }
         val mode = device.entity("device_status")
         val modeValue = mode?.value?.asDouble
         return when {

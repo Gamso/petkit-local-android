@@ -84,7 +84,10 @@ screen).
     Max 2"), or its `model` from a server that does not send one;
   - the family's headline figure: visits today for a litter box, portions served for a feeder, water level for a fountain;
   - a 24-hour strip of the day's events;
-  - a status band at the bottom: idle, busy, offline, error.
+  - a status band at the bottom: idle, busy, offline, error. An error shows in full. A part someone
+    opened or took out is named ("the side cover is not closed") on the models where that was
+    seen, here and wherever the fault shows; elsewhere the fault keeps the device's or the
+    server's name for it.
 - **A litter box in maintenance** has a card of its own above the grid: since when, that it will
   not clean, and "Exit maintenance". Its status band is orange: a chosen state, not a fault.
 - **Pets** row: avatar, weight, visits today.

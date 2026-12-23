@@ -216,7 +216,7 @@ private fun FieldsSection(
     SectionTitle(stringResource(R.string.history_details))
     val detail = sheet.detail
     when {
-        detail != null -> Fields(detail.fields, labels, locale, zone)
+        detail != null -> Fields(detail.fields, sheet.entry.item.deviceType, labels, locale, zone)
 
         sheet.loading -> CircularProgressIndicator(
             color = PkTheme.colors.accent,
@@ -246,7 +246,7 @@ private fun FieldsSection(
 
 /** The fields this app can name, then, on demand, the others as the server labels them. */
 @Composable
-private fun Fields(fields: List<EventField>, labels: ServerLabels, locale: Locale, zone: ZoneId) {
+private fun Fields(fields: List<EventField>, deviceType: String?, labels: ServerLabels, locale: Locale, zone: ZoneId) {
     var showAll by rememberSaveable { mutableStateOf(false) }
     val (known, others) = fields.partition { labels.knowsEventField(it.key) }
     val shown = if (showAll || known.isEmpty()) fields else known
@@ -263,7 +263,7 @@ private fun Fields(fields: List<EventField>, labels: ServerLabels, locale: Local
             if (index > 0) HorizontalDivider(color = PkTheme.colors.outline)
             FieldRow(
                 label = labels.eventField(field.key, field.label),
-                value = localizeEventFieldText(field.text, labels, locale, zone),
+                value = localizeEventFieldText(field.text, labels, locale, zone, deviceType),
             )
         }
     }

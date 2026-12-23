@@ -417,5 +417,29 @@ internal val StepReasonLabels: Map<String, Int> = mapOf(
     "water not hot enough" to R.string.server_step_reason_water_not_hot,
 )
 
+/**
+ * A part someone opened or took out, by model: what the box calls a Hall sensor's fault. By the
+ * fault's own name, as the `error` entity carries it (`hallT`), and by the server's words for it,
+ * as an event's label and `err` field do (`decode.py` `ERR_TEXT`); lower case.
+ *
+ * Only what was seen on the model (issue #157): on a Pura Max (`t4`), `hallT` is the side cover
+ * (a Pura Max 2, and dwyschka/localkit#14) and `hallB` the waste bin (the same Pura Max 2). Nobody
+ * confirmed `hallL`, nor these letters on another box: those keep the sensor's name.
+ */
+internal val OpenPartLabels: Map<String, Map<String, Int>> = mapOf(
+    "t4" to mapOf(
+        "hallt" to R.string.server_part_side_cover_open,
+        "hall sensor (t)" to R.string.server_part_side_cover_open,
+        "hallb" to R.string.server_part_waste_bin_out,
+        "hall sensor (b)" to R.string.server_part_waste_bin_out,
+    ),
+)
+
+/** An error card's label up to its cause (`decode.py` `event_label`), to the sentence that names it. */
+internal val ErrorCauseLabels: Map<String, Int> = mapOf(
+    "Error" to R.string.server_error_because,
+    "Error cleared" to R.string.server_error_cleared_because,
+)
+
 /** An operation's name, for "Deodorizing failed", and its line when it ran to its end. */
 internal class StepOperation(val name: Int, val done: Int)

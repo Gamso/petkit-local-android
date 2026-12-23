@@ -11,7 +11,8 @@ import org.petkitlocal.core.domain.model.TimelineItem
 
 /**
  * What a History card is about, as History and a camera's recent clips name it: the pet for a
- * visit, otherwise its kind, translated by key, with the pet when there is one.
+ * visit, otherwise its kind, translated by key, with the pet when there is one; an error names the
+ * part to close or put back when the app knows it.
  */
 @Composable
 fun timelineTitle(item: TimelineItem, labels: ServerLabels): String {
@@ -19,7 +20,7 @@ fun timelineTitle(item: TimelineItem, labels: ServerLabels): String {
     return if (visit) {
         item.pet?.name ?: stringResource(R.string.timeline_unknown_pet)
     } else {
-        val kind = labels.eventKind(item.eventKind ?: item.kind, item.label)
+        val kind = labels.event(item.eventKind ?: item.kind, item.label, item.deviceType)
         item.pet?.name?.let { "$kind · $it" } ?: kind
     }
 }

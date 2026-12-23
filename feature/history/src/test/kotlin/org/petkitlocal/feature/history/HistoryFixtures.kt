@@ -120,4 +120,26 @@ object HistoryFixtures {
     val offline = state(paging = HistoryPaging(firstLoaded = true, error = DomainError.Network()))
 
     val sheet = EventSheetState(visit, detail = visitDetail, loading = false)
+
+    /** The Pura Max stopped by its open side cover, as the server words it (issue #157). */
+    val sideCoverSheet: EventSheetState = run {
+        val item = Household.item(30, 1002, Household.at(8, 0), TimelineCategory.Fault).copy(
+            deviceType = "t4",
+            eventKind = "error",
+            label = "Error - hall sensor (T)",
+        )
+        val detail = EventDetail(
+            id = item.id,
+            deviceId = 1002,
+            deviceType = "t4",
+            ts = item.ts,
+            eventType = "1",
+            eventKind = "error",
+            label = "Error - hall sensor (T)",
+            pet = null,
+            fields = listOf(EventField("err", "Error", "hall sensor (T)")),
+            media = null,
+        )
+        EventSheetState(entries(listOf(item)).single(), detail = detail, loading = false)
+    }
 }

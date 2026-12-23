@@ -46,6 +46,17 @@ object HomeFixtures {
         zone = Household.zone,
     )
 
+    /** The Pura Max with its waste bin out, beside the dual feeder's own fault (issue #157). */
+    val wasteBinOut: HomeUiState = run {
+        val box = Household.litterBox.copy(
+            entities = Household.litterBox.entities
+                .filter { it.key != "waste_bin" }
+                .map { if (it.key == "error") it.copy(value = EntityValue.Text("hallB")) else it },
+        )
+        val devices = listOf(box, Household.dualFeeder)
+        HomeUiState(overview = HomeRules.overview(devices, emptyList(), emptyList(), Household.zone))
+    }
+
     val offline = HomeUiState(overview = overview, refreshError = DomainError.Network("timeout"))
 
     val unreachableEmpty = HomeUiState(

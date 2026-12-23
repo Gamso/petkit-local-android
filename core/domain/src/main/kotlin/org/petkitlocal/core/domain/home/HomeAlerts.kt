@@ -36,7 +36,7 @@ object HomeAlerts {
     private fun alertKinds(device: Device): List<AlertKind> {
         if (!device.online) return listOf(AlertKind.Offline)
         val kinds = mutableListOf<AlertKind>()
-        device.errorText()?.let { kinds += AlertKind.Error(it) }
+        device.errorText()?.let { kinds += AlertKind.Error(it, device.type) }
         device.entities.filter { it.isPrimary }.forEach { entity ->
             entityAlert(entity)?.let { kinds += it }
         }

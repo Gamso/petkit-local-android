@@ -156,7 +156,7 @@ internal fun ActivityRow(
     val spokenHeadline = listOfNotNull(sentence(entry, labels, durations::spokenDuration), weight).joinToString(", ")
     val details = extras?.details ?: eventDetails(entry, labels, locale)?.let(::AnnotatedString)
     val spokenDetails = extras?.spokenDetails ?: details?.text
-    val steps = entry.steps.map { step -> StepLine(step, zone, locale, labels) }
+    val steps = entry.steps.map { step -> StepLine(step, entry.item.deviceType, zone, locale, labels) }
     // One item for TalkBack: the row, then each step, durations in words.
     val spoken = (listOf(listOfNotNull(time, spokenHeadline, spokenDetails)) + steps.map { listOf(it.time, it.text) })
         .joinToString(". ") { parts -> parts.filter(String::isNotEmpty).joinToString(", ") }
@@ -242,9 +242,9 @@ private const val DOT_GAP = 3f
 
 /** A step as its line shows it: its time and what happened, translated. */
 private class StepLine(val time: String, val text: String, val failed: Boolean) {
-    constructor(step: ActivityStep, zone: ZoneId, locale: Locale, labels: ServerLabels) : this(
+    constructor(step: ActivityStep, deviceType: String?, zone: ZoneId, locale: Locale, labels: ServerLabels) : this(
         time = step.at?.let { formatTimeOfDay(it.toKotlinInstant(), zone, locale) }.orEmpty(),
-        text = labels.step(step.parsed, step.label),
+        text = labels.step(step.parsed, step.label, deviceType),
         failed = step.failed,
     )
 }
@@ -340,7 +340,8 @@ private fun petSentence(
 /** A row not about a pet: its outcome translated ("Cleaning done"), else its kind. */
 private fun eventTitle(entry: ActivityEntry, labels: ServerLabels): String {
     val item = entry.item
-    return labels.step(entry.outcome, labels.eventKind(item.eventKind ?: item.kind, item.label))
+    val kind = labels.event(item.eventKind ?: item.kind, item.label, item.deviceType)
+    return labels.step(entry.outcome, kind, item.deviceType)
 }
 
 /** Under an event's title: how it was started, and its duration. */

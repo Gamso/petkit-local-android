@@ -91,7 +91,18 @@ class NotificationTextsTest {
 
         assertEquals("YumShare: dispensing blocked.", text(feeder, "blk_d"))
         assertEquals("YumShare: motor fault, clock fault.", text(feeder, "moto", "newFlag", "rtc_c"))
-        assertEquals("Pura Max: Hall sensor (T) fault.", text(PURA_MAX, "hallT"))
+        assertEquals("Pura Max: the side cover is not closed.", text(PURA_MAX, "hallT"))
+        assertEquals(
+            "Pura Max: the side cover is not closed, the waste bin is not in place.",
+            text(PURA_MAX, "hallT", "hallB"),
+        )
+        // Nobody confirmed what this one is, nor what the others are on another box.
+        assertEquals("Pura Max: Hall sensor (L) fault.", text(PURA_MAX, "hallL"))
+        val otherBox = PURA_MAX.copy(type = "t5", modelName = "Purobot Max Pro")
+        assertEquals(
+            "Purobot Max Pro: Hall sensor (T) fault, Hall sensor (B) fault.",
+            text(otherBox, "hallT", "hallB"),
+        )
         // Another model's flag, one without an established meaning, or a device not known here.
         assertEquals("Pura Max reports a fault.", text(PURA_MAX, "blk_d"))
         assertEquals("Pura Max reports a fault.", text(PURA_MAX, "falldown"))
@@ -125,8 +136,12 @@ class NotificationTextsTest {
             texts.of(notification("error"), known),
         )
         assertEquals(
-            "Pura Max : défaut du capteur à effet Hall (B).",
+            "Pura Max : le bac à déchets n'est pas en place.",
             texts.of(notification("error", faults = listOf("hallB")), known).text,
+        )
+        assertEquals(
+            "Pura Max : le couvercle latéral n'est pas fermé.",
+            texts.of(notification("error", faults = listOf("hallT")), known).text,
         )
         assertEquals("Le réservoir 1 de Pura Max est vide.", texts.of(notification("food_low", "food1"), known).text)
         assertEquals(

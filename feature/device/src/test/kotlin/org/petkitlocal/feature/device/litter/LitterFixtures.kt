@@ -289,6 +289,24 @@ object LitterFixtures {
         ),
     )
 
+    /** The side cover open now, and the waste bin out during an earlier cleaning (issue #157). */
+    val sideCoverOpen: LitterUiState = run {
+        val box = pura.copy(
+            entities = pura.entities.map {
+                if (it.key == "error") it.copy(value = EntityValue.Text("hallT")) else it
+            },
+        )
+        val cards = listOf(
+            item(21, 1002, at(9, 0), TimelineCategory.Fault)
+                .copy(deviceType = "t4", eventKind = "error", label = "Error - hall sensor (T)"),
+            item(20, 1002, at(8, 0), TimelineCategory.Toileting, duration = 40).copy(
+                deviceType = "t4",
+                steps = listOf(step(201, at(8, 2), "Auto cleaning terminated - hall sensor (B)")),
+            ),
+        )
+        LitterUiState(page = page(box, cards), loaded = true, zone = Household.zone)
+    }
+
     val loading = LitterUiState(zone = Household.zone)
 
     val gone = LitterUiState(loaded = true, zone = Household.zone)

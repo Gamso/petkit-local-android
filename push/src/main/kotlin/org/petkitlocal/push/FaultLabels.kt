@@ -57,12 +57,22 @@ internal object FaultLabels {
         "hallB" to R.string.push_fault_hall_b,
     )
 
+    /**
+     * A Pura Max (`t4`): what `hallT` and `hallB` were seen to mean on one (issue #157, and
+     * core:ui's `OpenPartLabels`). Nobody confirmed them on another box.
+     */
+    private val PURA_MAX: Map<String, Int> = LITTER_BOX + mapOf(
+        "hallT" to R.string.push_fault_side_cover_open,
+        "hallB" to R.string.push_fault_waste_bin_out,
+    )
+
     /** The labels of those of [faults] this app can name on [device], each once. */
     @StringRes
     fun of(device: Device, faults: List<String>): List<Int> {
         val labels = when {
             device.type in setOf("d4h", "d4sh") -> CAMERA_FEEDER
             device.type == "w7h" -> EVERSWEET_ULTRA
+            device.type == "t4" -> PURA_MAX
             device.family == DeviceFamily.LitterBox -> LITTER_BOX
             else -> emptyMap()
         }

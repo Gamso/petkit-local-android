@@ -242,6 +242,15 @@ class HistoryScreenTest {
 
     @Test
     @Config(qualifiers = "fr-w411dp-h2400dp")
+    fun `an open side cover is named on the sheet, in its title and in its error`() {
+        showSheet(HistoryFixtures.sideCoverSheet)
+
+        compose.onNodeWithText("Erreur : le couvercle latéral n'est pas fermé").assertExists()
+        compose.onNodeWithText("le couvercle latéral n'est pas fermé").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w411dp-h2400dp")
     fun `in French, the screen and its chips are translated`() {
         show(HistoryFixtures.state())
         compose.onNodeWithText("Historique").assertIsDisplayed()
