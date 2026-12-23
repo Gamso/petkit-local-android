@@ -3,7 +3,13 @@ package org.petkitlocal.feature.home
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.home.HomeOverview
 import org.petkitlocal.core.domain.home.HomeRules
+import org.petkitlocal.core.domain.litter.Maintenance
+import org.petkitlocal.core.domain.litter.MaintenanceStage
+import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.DeviceFamily
+import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.LitterCycle
+import org.petkitlocal.core.domain.model.LitterMode
 import org.petkitlocal.core.testing.Household
 
 /** Home's states, built from the shared household by the real rules. */
@@ -15,6 +21,30 @@ object HomeFixtures {
 
     /** Notifications on, but Android 13+ does not let them show: the banner above the alerts. */
     val notificationsBlocked = content.copy(askNotifications = true)
+
+    /** The Pura Max in maintenance for 25 minutes (issue #155). */
+    val boxInMaintenance = Household.litterBox.copy(
+        cycle = LitterCycle(LitterMode.MAINTENANCE, startedAt = Household.clock.instant().minusSeconds(25 * 60)),
+        entities = Household.litterBox.entities.map {
+            if (it.key == "device_status") it.copy(value = EntityValue.Number(9.0), display = "maintenance") else it
+        },
+        actions = listOf(DeviceAction("maintenance_stop", "Exit Maintenance", destructive = false)),
+    )
+
+    private fun maintenance(stage: MaintenanceStage) = Maintenance(stage, boxInMaintenance.cycle?.startedAt)
+
+    /** That box alone, at [stage]. */
+    fun maintenanceState(stage: MaintenanceStage): HomeUiState = HomeUiState(
+        overview = HomeRules.overview(
+            listOf(boxInMaintenance),
+            emptyList(),
+            emptyList(),
+            Household.zone,
+            mapOf(1002L to maintenance(stage)),
+        ),
+        today = Household.today,
+        zone = Household.zone,
+    )
 
     val offline = HomeUiState(overview = overview, refreshError = DomainError.Network("timeout"))
 

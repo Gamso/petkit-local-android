@@ -75,4 +75,14 @@
     <string name="home_notifications_blocked">Notifications are on for this phone, but none can show until Android allows them.</string>
     <string name="home_notifications_allow">Allow</string>
     <string name="home_notifications_not_now">Not now</string>
+
+    <!-- A litter box in maintenance; its title is "<what> · <device>" (home_alert_line). -->
+    <string name="home_maintenance">In maintenance</string>
+    <string name="home_maintenance_leaving">Leaving maintenance</string>
+    <string name="home_maintenance_since">Since %1$s</string>
+    <string name="home_maintenance_sending">Sending…</string>
+    <string name="home_maintenance_exit_asked">Request sent. The box stays out of service until it confirms.</string>
+    <string name="home_maintenance_unconfirmed">The box did not confirm. Check that it is on and connected.</string>
+    <string name="home_maintenance_failed">Not sent. %1$s</string>
+    <string name="home_maintenance_try_again">Try again</string>
 </resources>

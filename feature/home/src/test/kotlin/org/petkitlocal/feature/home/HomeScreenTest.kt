@@ -1,5 +1,6 @@
 package org.petkitlocal.feature.home
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
+import org.petkitlocal.core.domain.litter.MaintenanceStage
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -209,5 +211,27 @@ class HomeScreenTest {
     private companion object {
         /** formatWeightKg keeps the number and its unit together. */
         const val NBSP = '\u00A0'
+    }
+
+    @Test
+    fun `a box in maintenance says since when and is ended from Home, until it is leaving`() {
+        val exits = mutableListOf<Long>()
+        val state = mutableStateOf(HomeFixtures.maintenanceState(MaintenanceStage.On))
+        compose.setContent {
+            PkTheme {
+                HomeScreen(state.value, onRefresh = {}, navigation = navigation, onExitMaintenance = { exits += it })
+            }
+        }
+        compose.onNodeWithText("In maintenance · Pura Max", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Since 9:35", substring = true, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag(HomeTestTags.exitMaintenance(1002)).performClick()
+        assertEquals(listOf(1002L), exits)
+
+        state.value = HomeFixtures.maintenanceState(MaintenanceStage.ExitAsked)
+        compose.onNodeWithTag(HomeTestTags.exitMaintenance(1002)).assertDoesNotExist()
+        compose.onNodeWithText("Request sent", substring = true, useUnmergedTree = true).assertIsDisplayed()
+
+        state.value = HomeFixtures.maintenanceState(MaintenanceStage.EnterAsked)
+        compose.onNodeWithTag(HomeTestTags.maintenance(1002)).assertDoesNotExist()
     }
 }

@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,10 +27,15 @@ import org.petkitlocal.core.domain.home.Headline
 import org.petkitlocal.core.domain.home.ObserveHomeUseCase
 import org.petkitlocal.core.domain.home.RefreshHomeUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
+import org.petkitlocal.core.domain.litter.MaintenanceRequests
+import org.petkitlocal.core.domain.litter.MaintenanceStage
+import org.petkitlocal.core.domain.litter.ObserveMaintenanceUseCase
 import org.petkitlocal.core.domain.notifications.MarkNotificationPromptUseCase
 import org.petkitlocal.core.domain.notifications.NotificationPrompts
 import org.petkitlocal.core.domain.notifications.ObserveNotificationBannerUseCase
 import org.petkitlocal.core.domain.notifications.ObservePhoneNotificationsUseCase
+import org.petkitlocal.core.domain.repository.CommandDelivery
+import org.petkitlocal.core.testing.FakeDeviceCommandRepository
 import org.petkitlocal.core.testing.FakeDeviceRepository
 import org.petkitlocal.core.testing.FakeNotificationAccess
 import org.petkitlocal.core.testing.FakeNotificationPreferencesRepository
@@ -37,6 +43,7 @@ import org.petkitlocal.core.testing.FakePetRepository
 import org.petkitlocal.core.testing.FakeTimelineRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
+import org.petkitlocal.core.testing.runDeviceAction
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -52,15 +59,20 @@ class HomeViewModelTest {
     // Android 13+ and the permission not granted, until a test says otherwise.
     private val access = FakeNotificationAccess(permissionNeeded = true)
 
+    private val commands = FakeDeviceCommandRepository()
+    private val requests = MaintenanceRequests(Household.clock)
+
     private fun viewModel(clock: Clock = Household.clock): HomeViewModel {
         val phone = ObservePhoneNotificationsUseCase(preferences, access)
         return HomeViewModel(
-            ObserveHomeUseCase(devices, pets, timeline, clock),
+            ObserveHomeUseCase(devices, pets, timeline, ObserveMaintenanceUseCase(requests), clock),
             RefreshHomeUseCase(devices, pets, timeline),
             TodayUseCase(clock),
+            runDeviceAction(commands, devices, requests = requests),
             ObserveNotificationBannerUseCase(phone),
             phone,
             MarkNotificationPromptUseCase(preferences),
+            clock,
         )
     }
 
@@ -251,4 +263,31 @@ class HomeViewModelTest {
         assertEquals(Headline.Visits(0), viewModel.uiState.value.overview!!.devices.single().headline)
         assertEquals(listOf(Household.today, LocalDate.of(2026, 11, 16)), timeline.refreshedDays)
     }
+
+    @Test
+    fun `exiting maintenance shows the box's state until it says otherwise, and why a request failed`() =
+        runTest(main.dispatcher) {
+            devices.devices.value = listOf(HomeFixtures.boxInMaintenance)
+            val viewModel = viewModel()
+            collect(viewModel)
+            runCurrent()
+            fun stage() = viewModel.uiState.value.overview?.devices?.single()?.maintenance?.stage
+            assertEquals(MaintenanceStage.On, stage())
+
+            commands.result = Outcome.Failure(DomainError.Network("timeout"))
+            viewModel.onExitMaintenance(1002)
+            runCurrent()
+            assertEquals(
+                MaintenanceExit.Failed(DomainError.Network("timeout")),
+                viewModel.uiState.value.maintenanceExits[1002L],
+            )
+            assertEquals(MaintenanceStage.On, stage())
+
+            commands.result = Outcome.Success(CommandDelivery.Queued)
+            viewModel.onExitMaintenance(1002)
+            runCurrent()
+            assertEquals(emptyMap<Long, MaintenanceExit>(), viewModel.uiState.value.maintenanceExits)
+            assertEquals(MaintenanceStage.ExitAsked, stage())
+            assertEquals("maintenance_stop", commands.actions.last().key)
+        }
 }

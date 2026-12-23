@@ -8,6 +8,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
+import org.petkitlocal.core.domain.litter.MaintenanceStage
 import org.petkitlocal.core.testing.ScreenshotVariant
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -48,6 +49,14 @@ class HomeScreenshotTest(private val variant: ScreenshotVariant) {
     @Test
     fun notificationsBlocked() {
         if (variant.fontScale == 1f) capture("home_notifications_blocked", HomeFixtures.notificationsBlocked)
+    }
+
+    /** A box in maintenance, and its way out not confirmed by the box (issue #155). */
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", sdk = [36])
+    fun maintenance() {
+        capture("home_maintenance", HomeFixtures.maintenanceState(MaintenanceStage.On))
+        capture("home_maintenance_unconfirmed", HomeFixtures.maintenanceState(MaintenanceStage.ExitUnconfirmed))
     }
 
     private fun capture(name: String, state: HomeUiState) {
