@@ -2,6 +2,7 @@ package org.petkitlocal.push
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
+import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.notifications.NotificationSubject
 import org.petkitlocal.core.domain.notifications.ServerNotification
 import org.petkitlocal.core.domain.settings.NotificationKinds
@@ -10,9 +11,10 @@ import org.petkitlocal.core.domain.settings.NotificationKinds
 data class NotificationText(val title: String, val text: String)
 
 /**
- * Writes an alert from the server's keys (SPEC.md §6): the kind, and for a condition the state key
- * that triggered it (`PushMessage.code`), found in this app's strings, as `ServerLabels` finds the
- * server's labels. A key this app does not know yet still gives a notification, a plainer one.
+ * Writes an alert from the server's keys (SPEC.md §6): the kind, for a condition the state key that
+ * triggered it (`PushMessage.code`), and for a fault the device's own flags ([FaultLabels]), found
+ * in this app's strings, as `ServerLabels` finds the server's labels. A key this app does not know
+ * yet still gives a notification, a plainer one.
  * The device and pet names are user data and are never translated.
  */
 class NotificationTexts(private val resources: Resources) {
@@ -41,7 +43,10 @@ class NotificationTexts(private val resources: Resources) {
                 device,
             )
 
-            NotificationKinds.ERROR -> text(R.string.push_error_title, R.string.push_error_text, device)
+            NotificationKinds.ERROR -> NotificationText(
+                title = resources.getString(R.string.push_error_title),
+                text = errorText(notification.faults, subject.device, device),
+            )
 
             NotificationKinds.OFFLINE -> text(R.string.push_offline_title, R.string.push_offline_text, device)
 
@@ -58,6 +63,16 @@ class NotificationTexts(private val resources: Resources) {
             }
 
             else -> text(R.string.push_other_title, R.string.push_other_text, device)
+        }
+    }
+
+    /** Names the faults this app knows; with none of them, only says that there is one. */
+    private fun errorText(faults: List<String>, device: Device?, name: String): String {
+        val labels = device?.let { FaultLabels.of(it, faults) }.orEmpty()
+        return if (labels.isEmpty()) {
+            resources.getString(R.string.push_error_text, name)
+        } else {
+            resources.getString(R.string.push_error_text_named, name, labels.joinToString { resources.getString(it) })
         }
     }
 

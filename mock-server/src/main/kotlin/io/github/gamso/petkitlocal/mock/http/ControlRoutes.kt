@@ -45,6 +45,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
@@ -99,7 +100,7 @@ private val CONTROL_ROUTES =
         "POST   /mock/devices/{id}/meal               {amount?, amount1?, amount2?}",
         "POST   /mock/devices/{id}/drink              {pet_id?, duration_sec?}",
         "POST   /mock/devices/{id}/eat                {pet_id?, duration_sec?}  a pet eating at a camera feeder",
-        "POST   /mock/devices/{id}/error              {message?}  (default \"bin full\")",
+        "POST   /mock/devices/{id}/error              {message?, fault?}  (default \"bin full\")",
         "POST   /mock/devices/{id}/error/clear",
         "POST   /mock/devices/{id}/offline | /online",
         "POST   /mock/devices/{id}/remove             sends device_removed (reset brings it back)",
@@ -227,6 +228,22 @@ private fun Route.accessoryControl(world: World) {
     }
 }
 
+/**
+ * What petkit-local announces for an error: a full bin is a consumable to see to, not a fault. For a
+ * fault the device's own text is never sent; the state key that carries it is, with the device's flag.
+ */
+private fun errorNotification(
+    device: MockDevice,
+    message: String,
+    fault: String?,
+    ts: Long,
+): PushMessage =
+    if (device.isLitter && message.contains("full")) {
+        PushMessage(kind = "consumable", deviceId = device.id, petId = null, code = "boxFull", ts = ts)
+    } else {
+        PushMessage(kind = "error", deviceId = device.id, petId = null, code = "errorMsg", faults = listOfNotNull(fault), ts = ts)
+    }
+
 /** Triggers on one device: what the scenario engine plays, on demand. */
 private fun Route.deviceControl(world: World) {
     route("/devices/{id}") {
@@ -282,10 +299,10 @@ private fun Route.deviceControl(world: World) {
         }
         post("/error") {
             val device = world.controlDevice(call)
-            val message = call.optionalBody().str("message") ?: "bin full"
+            val body = call.optionalBody()
+            val message = body.str("message") ?: "bin full"
             val card = synchronized(world.lock) { world.raiseError(device, message) }
-            // The device's own text is never sent: the state key that carries it is.
-            world.sendNotification(PushMessage(kind = "error", deviceId = device.id, petId = null, code = "errorMsg", ts = now(world)))
+            world.sendNotification(errorNotification(device, message, body.str("fault"), now(world)))
             call.ok(buildJsonObject { put("card_id", card.id) })
         }
         post("/error/clear") {
@@ -406,6 +423,7 @@ private fun Route.sessionControl(world: World) {
                 deviceId = body.int("device_id"),
                 petId = body.int("pet_id"),
                 code = body.str("code"),
+                faults = (body["faults"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull },
                 ts = body.double("ts")?.toLong() ?: world.clock.now().toLong(),
             )
         val id = world.sendNotification(message)

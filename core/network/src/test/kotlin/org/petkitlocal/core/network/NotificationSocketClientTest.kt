@@ -63,6 +63,11 @@ class NotificationSocketClientTest {
                 """{"type":"notification","id":12,"replay":true,"message":""" +
                     """{"v":1,"kind":"toilet","device_id":100,"pet_id":2,"code":"10","ts":1763150000,"new":"x"}}""",
             )
+            socket.send(
+                """{"type":"notification","id":13,"replay":false,"message":""" +
+                    """{"v":1,"kind":"error","device_id":100,"pet_id":null,"code":"errorMsg","faults":["blk_d"],""" +
+                    """"ts":1763150001}}""",
+            )
             socket.send("""{"type":"something_new"}""")
             socket.close(CloseCodes.SESSION_ENDED, "session ended")
         }
@@ -77,6 +82,13 @@ class NotificationSocketClientTest {
                         id = 12,
                         replay = true,
                         message = PushMessageDto(1, "toilet", 100, 2, "10", 1_763_150_000),
+                    ),
+                ),
+                NotificationSocketEvent.Message(
+                    NotificationSocketMessageDto.Delivery(
+                        id = 13,
+                        replay = false,
+                        message = PushMessageDto(1, "error", 100, null, "errorMsg", 1_763_150_001, listOf("blk_d")),
                     ),
                 ),
                 NotificationSocketEvent.Closed(DomainError.SessionEnded(SessionEndReason.ClosedByServer)),

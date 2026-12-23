@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What a fault alert names, after the device's name and a colon ("YumShare: motor fault."): lower
+    case, no full stop. By the device's own flag, in FaultLabels.
+-->
+<resources>
+    <string name="push_fault_power">power supply fault</string>
+    <string name="push_fault_system">system fault</string>
+    <string name="push_fault_clock">clock fault</string>
+    <string name="push_fault_motor">motor fault</string>
+    <string name="push_fault_outlet_blocked">food outlet blocked</string>
+    <string name="push_fault_dispensing_blocked">dispensing blocked</string>
+    <string name="push_fault_camera">camera fault</string>
+    <string name="push_fault_serial">internal communication fault</string>
+    <string name="push_fault_camera_offline">camera offline</string>
+    <string name="push_fault_tray_detection">tray detection fault</string>
+    <string name="push_fault_tray_missing">tray missing</string>
+    <string name="push_fault_tray_full">tray full</string>
+    <string name="push_fault_tray_removed">tray removed</string>
+    <string name="push_fault_heater_undetected">heater not detected</string>
+    <string name="push_fault_heater">heater fault</string>
+    <string name="push_fault_valve_position">valve did not reach its position</string>
+    <string name="push_fault_valve">valve fault</string>
+    <string name="push_fault_valve_timeout">valve too slow to respond</string>
+    <string name="push_fault_circulation_pump_stalled">circulation pump stalled</string>
+    <string name="push_fault_circulation_pump">circulation pump fault</string>
+    <string name="push_fault_refill_pump_stalled">refill pump stalled</string>
+    <string name="push_fault_refill_pump">refill pump fault</string>
+    <string name="push_fault_clean_tank_missing">clean water tank not installed</string>
+    <string name="push_fault_waste_tank_missing">waste water tank not installed</string>
+    <string name="push_fault_clean_tank_low">clean water tank low</string>
+    <string name="push_fault_waste_tank_full">waste water tank full</string>
+    <string name="push_fault_heater_missing">heater not installed</string>
+    <string name="push_fault_hall_l">Hall sensor (L) fault</string>
+    <string name="push_fault_hall_t">Hall sensor (T) fault</string>
+    <string name="push_fault_hall_b">Hall sensor (B) fault</string>
+</resources>
