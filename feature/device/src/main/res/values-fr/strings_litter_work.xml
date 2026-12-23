@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A litter box's cycle, maintenance and emptying, and their guides (issue #155). -->
+    <string name="work_try_again">Réessayer</string>
+    <string name="work_not_now">Pas maintenant</string>
+
+    <!-- The progress card. The time left is always called an estimate. -->
+    <string name="cycle_cleaning">Nettoyage</string>
+    <string name="cycle_dumping">Vidage du tambour</string>
+    <string name="cycle_leveling">Nivellement de la litière</string>
+    <string name="cycle_running">Le tambour tourne.</string>
+    <string name="cycle_elapsed">En cours depuis %1$s</string>
+    <plurals name="cycle_left_minutes">
+        <item quantity="one">Temps restant estimé : environ %1$d min</item>
+        <item quantity="many">Temps restant estimé : environ %1$d min</item>
+        <item quantity="other">Temps restant estimé : environ %1$d min</item>
+    </plurals>
+    <string name="cycle_left_under_a_minute">Temps restant estimé : moins d\'une minute</string>
+    <string name="cycle_paused">En pause</string>
+    <string name="cycle_paused_pet_near">En pause : un animal s\'est approché</string>
+    <string name="cycle_paused_pet_inside">En pause : un animal est entré</string>
+    <string name="cycle_paused_cover">En pause : le capot a été ouvert</string>
+    <string name="cycle_started_ago">Commencé il y a %1$s</string>
+    <string name="cycle_paused_check">Avant de reprendre, vérifiez qu\'aucun animal n\'est dans le bac ou à côté et que tout est bien fermé.</string>
+
+    <!-- The maintenance banner. -->
+    <string name="maintenance_on">En maintenance</string>
+    <string name="maintenance_since">Depuis %1$s</string>
+    <string name="maintenance_on_text">Le bac est hors service : il ne nettoiera pas tant que la maintenance n\'est pas terminée.</string>
+    <string name="maintenance_enter_asked">Demande envoyée</string>
+    <string name="maintenance_enter_asked_text">Le bac confirmera son passage en maintenance.</string>
+    <string name="maintenance_enter_unconfirmed">Le bac n\'a pas confirmé</string>
+    <string name="maintenance_check_box">Vérifiez qu\'il est allumé et connecté.</string>
+    <string name="maintenance_exit_asked_text">Demande envoyée. Le bac reste hors service jusqu\'à sa confirmation.</string>
+    <string name="maintenance_exit_unconfirmed_text">Le bac n\'a pas confirmé sa sortie de maintenance. Vérifiez qu\'il est allumé et connecté.</string>
+    <string name="maintenance_leaving">Sortie de maintenance</string>
+    <string name="maintenance_leaving_text">Le tambour revient à sa place.</string>
+
+    <!-- After an emptying: the magnetic remover. The app cannot see it, so it only asks. -->
+    <string name="dump_see_steps">Voir les étapes</string>
+    <string name="dump_asked">Vidage demandé</string>
+    <string name="dump_asked_text">En attente du bac : jusqu\'à 10 secondes environ.</string>
+    <string name="dump_unconfirmed">Le bac n\'a pas commencé à vider</string>
+    <string name="dump_take_off">Retirez l\'extracteur magnétique</string>
+    <string name="dump_took">Vidé en %1$s</string>
+    <string name="dump_take_off_text">Pincez sa partie saillante et tirez-le avant que le bac ne serve à nouveau.</string>
+    <string name="dump_done">C\'est fait</string>
+    <string name="dump_clean_drum">Nettoyer le tambour</string>
+    <string name="dump_remover_is_off">L\'extracteur est retiré</string>
+    <string name="dump_bin_full">Le bac à déchets est plein</string>
+    <string name="dump_bin_full_text">Changez le sac. S\'il reste de la litière dans le tambour, relancez le vidage ; sinon, retirez l\'extracteur magnétique.</string>
+    <string name="dump_stopped">Le vidage n\'est pas allé au bout</string>
+    <string name="dump_stopped_text">Il reste peut-être de la litière dans le tambour. Relancez le vidage, ou retirez l\'extracteur magnétique.</string>
+
+    <!-- The short confirmation, once the steps are known. -->
+    <string name="dump_confirm_message">Toute la litière du tambour part aux déchets. C\'est irréversible.</string>
+    <string name="dump_confirm_before">Avant</string>
+    <string name="dump_confirm_bag">Un sac neuf est dans le bac à déchets</string>
+    <string name="dump_confirm_remover">L\'extracteur magnétique est fixé sur le tamis</string>
+    <string name="dump_confirm_after">Après</string>
+    <string name="dump_confirm_off">Retirez l\'extracteur</string>
+    <string name="dump_confirm_steps_again">Revoir les étapes</string>
+
+    <!-- The emptying guide, one step per screen. -->
+    <string name="guide_step">Étape %1$d sur %2$d</string>
+    <string name="dump_guide_title">Vider la litière</string>
+    <string name="dump_guide_bag">Mettez un sac neuf</string>
+    <string name="dump_guide_bag_text">Toute la litière du tambour va tomber dans le bac à déchets. Commencez avec un sac vide.</string>
+    <string name="dump_guide_bag_button">Le sac est en place</string>
+    <string name="dump_guide_remover">Fixez l\'extracteur magnétique</string>
+    <string name="dump_guide_remover_click_text">Alignez-le avec le tamis dans le tambour et appuyez jusqu\'au clic.</string>
+    <string name="dump_guide_remover_hold_text">Alignez-le avec le tamis dans le tambour et appuyez jusqu\'à ce qu\'il tienne.</string>
+    <string name="dump_guide_remover_click_button">J\'ai entendu le clic</string>
+    <string name="dump_guide_remover_hold_button">Il tient</string>
+    <string name="dump_guide_ready">Prêt à vider</string>
+    <string name="dump_guide_ready_text">Toute la litière du tambour va partir aux déchets. C\'est irréversible. Éloignez les animaux du bac.</string>
+    <string name="dump_guide_ready_button">Vider la litière</string>
+    <string name="dump_guide_emptying">Vidage en cours</string>
+    <string name="dump_guide_paused">Vidage en pause</string>
+    <string name="dump_guide_paused_text">Le tambour s\'est arrêté en route. Il repart quand vous reprenez.</string>
+    <string name="dump_guide_emptying_falls">Le tambour tourne et sa litière tombe dans le bac à déchets.</string>
+    <string name="dump_guide_emptying_text">Vous pouvez quitter cette page : le guide reprendra où vous l\'avez laissé.</string>
+    <string name="dump_guide_leave">Quitter pour l\'instant</string>
+    <string name="dump_guide_take_off">Retirer l\'extracteur</string>
+    <string name="dump_guide_again">Relancer le vidage</string>
+
+    <!-- The "Add litter" guide. -->
+    <string name="add_litter_title">Ajouter de la litière</string>
+    <string name="add_litter_enter">Mettez le bac en maintenance</string>
+    <string name="add_litter_enter_text">Le tambour reste immobile pendant que vos mains sont à côté. Le bac est hors service jusqu\'à la troisième étape.</string>
+    <string name="add_litter_enter_unconfirmed">Le bac n\'a pas confirmé. Vérifiez qu\'il est allumé et connecté, et gardez les mains loin du tambour d\'ici là.</string>
+    <string name="add_litter_pour">Versez la litière</string>
+    <string name="add_litter_pour_text">Versez doucement et arrêtez-vous sous la ligne MAX.</string>
+    <string name="add_litter_pour_button">La litière est versée</string>
+    <string name="add_litter_exit">Terminez la maintenance</string>
+    <string name="add_litter_exit_text">Le bac refonctionne une fois le tambour revenu à sa place.</string>
+    <string name="add_litter_level">Nivelez la litière</string>
+    <string name="add_litter_level_text">Le tambour tourne pour répartir la litière.</string>
+    <string name="add_litter_level_again">Le nivellement n\'est pas allé au bout. Relancez-le.</string>
+    <string name="add_litter_all_done">Tout est fait</string>
+    <string name="add_litter_all_done_text">Le bac est de nouveau en service.</string>
+    <string name="guide_item_done">Fait</string>
+    <string name="guide_item_current">À faire maintenant</string>
+    <string name="guide_item_later">Plus tard</string>
+</resources>

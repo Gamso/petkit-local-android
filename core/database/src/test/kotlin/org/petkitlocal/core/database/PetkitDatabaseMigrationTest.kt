@@ -98,6 +98,29 @@ class PetkitDatabaseMigrationTest {
     }
 
     @Test
+    fun `12 to 13 keeps a litter box, with no cycle known`() {
+        helper.createDatabase(12).apply {
+            execSQL(
+                "INSERT INTO devices (id, position, type, model, model_name, generation, kind, online, " +
+                    "transport, last_seen, firmware, is_camera, serial, connection, parent_id, accessories_json, " +
+                    "talk, supports_ai) VALUES (1002, 0, 't4', 'Pura Max', 'Pura Max 2', 2, 'litter_box', 1, " +
+                    "'http', NULL, NULL, 0, NULL, 'wifi', NULL, '[]', 'unsupported', 0)",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(13, listOf(PetkitDatabase.MIGRATION_12_13)).apply {
+            prepare("SELECT model_name, cycle_json IS NULL, last_cycle_json IS NULL FROM devices").use { statement ->
+                statement.step()
+                assertEquals(
+                    listOf("Pura Max 2", 1L, 1L),
+                    listOf(statement.getText(0), statement.getLong(1), statement.getLong(2)),
+                )
+            }
+            close()
+        }
+    }
+
+    @Test
     fun `the oldest supported database keeps its data when the app opens it`() = runTest {
         helper.createDatabase(PetkitDatabase.OLDEST_SUPPORTED_VERSION).apply {
             execSQL(
@@ -125,6 +148,7 @@ class PetkitDatabaseMigrationTest {
             )
             // Columns added since: their defaults, until the server says more.
             assertEquals(false, device.supportsAi)
+            assertEquals(listOf(null, null), listOf(device.cycleJson, device.lastCycleJson))
             val pet = db.petDao().observePets().first().single()
             assertEquals(listOf("Mochi", "[]"), listOf(pet.name, pet.facesJson))
         } finally {

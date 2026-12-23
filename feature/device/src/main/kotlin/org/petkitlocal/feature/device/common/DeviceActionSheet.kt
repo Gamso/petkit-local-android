@@ -87,6 +87,9 @@ import org.petkitlocal.feature.device.R
  * A page with a [row] of its own (a fountain's mode) shows it in place of the quick actions: every
  * action is then behind More, which only shows when some action is offered nowhere else, and the
  * row is not the user's to edit.
+ *
+ * [first] is the key of an action that takes the first slot for now, whoever chose the row: the
+ * way out of maintenance.
  */
 @Composable
 fun DeviceActionScaffold(
@@ -96,6 +99,7 @@ fun DeviceActionScaffold(
     initiallyExpanded: Boolean = false,
     onParts: Set<String> = emptySet(),
     row: (@Composable RowScope.() -> Unit)? = null,
+    first: String? = null,
     banner: @Composable () -> Unit = {},
     content: @Composable (bottomPadding: Dp) -> Unit,
 ) {
@@ -105,8 +109,8 @@ fun DeviceActionScaffold(
     val quick = LocalQuickActions.current
     val needsSheet = DeviceActionOrder.needsSheet(actions, onParts)
     val ownRow = row != null
-    val layout = remember(actions, quick.pinned, ownRow, needsSheet) {
-        sheetLayout(actions, quick.pinned, ownRow, needsSheet)
+    val layout = remember(actions, quick.pinned, first, ownRow, needsSheet) {
+        sheetLayout(actions, quick.pinned, first, ownRow, needsSheet)
     }
     BackHandler(enabled = expanded) { expanded = false }
     Box(modifier.fillMaxSize()) {
@@ -168,10 +172,11 @@ private val SCRIM = Color.Black.copy(alpha = 0.32f)
 private fun sheetLayout(
     actions: List<DeviceAction>,
     pinned: List<String>?,
+    first: String?,
     ownRow: Boolean,
     needsSheet: Boolean,
 ): ActionLayout = when {
-    !ownRow -> DeviceActionOrder.layout(actions, pinned)
+    !ownRow -> DeviceActionOrder.layout(actions, pinned, first = first)
     needsSheet -> DeviceActionOrder.layout(actions, visible = 0)
     else -> ActionLayout(main = emptyList(), more = emptyList())
 }

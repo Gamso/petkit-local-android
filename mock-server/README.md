@@ -137,6 +137,13 @@ the commit recorded in `api/SOURCE`.
     accessory, timed by its stay and sent on `/ws`; a record held is a duplicate, an implausible
     one (out of its width, a negative stay, before 2020 or over a day ahead) skipped; 413 over
     5000 records.
+  - A litter box says what its drum is doing (`cycle`, petkit-local#197) and how the last cycle
+    ended (`last_cycle`), each change with a `device` message. `pause` and `resume` stop and
+    finish the cycle under way; `typical_duration_sec` is null until a cycle of that mode was
+    completed since the reset, then what it took without its pauses. `maintenance_start` lasts
+    until `maintenance_stop`, whose `resetting` phase lasts `busy` seconds. A box that is doing
+    something, paused and maintenance included, ignores another start: what a real one does with
+    a cleaning asked during maintenance is not known.
 - **Feeding:** plan read, write and pause; one-off feeds with `invalid_schedule` / `invalid_feed`.
   Due meals and one-off feeds are served at their time.
 - **Timeline**
@@ -317,6 +324,12 @@ Under `/mock`, no authentication, JSON in and out. It is meant for the app's end
 | `POST /mock/devices/{id}/eat` | `pet_id?`, `duration_sec?` | A cat eating at a camera feeder (422 on any other device): an "Eating done" card, timed. |
 | `POST /mock/devices/{id}/error` | `message?` (default `bin full`), `fault?` | Error state and a fault card. The notification is an `error` naming the device's flag `fault` (`blk_d`), or the `boxFull` consumable when a litter box's message says full. |
 | `POST /mock/devices/{id}/error/clear` | | Clears it, with an "Error cleared" card. |
+| `POST /mock/devices/{id}/cycle` | `mode?` (`cleaning`, `dumping`, `odor removal`, `resetting`, `leveling`; default `dumping`), `duration_sec?` (default `busy`), `typical_sec?`, `ago_sec?` | The drum starts that cycle, `ago_sec` ago, with `typical_sec` as its usual length. 409 while the box is doing something. These drum routes are 422 on anything but a litter box. |
+| `POST /mock/devices/{id}/cycle/pause` | `reason?`: `pet_approaching`, `pet_entered` or `cover_opened` | Pauses the cycle under way, for that reason or none. |
+| `POST /mock/devices/{id}/cycle/resume` | | Resumes it: it still has to run what it had left. |
+| `POST /mock/devices/{id}/cycle/finish` | `result?` (`completed`, `canceled`, `failed`, `unknown`; default `completed`), `bin_full?` | Ends it now. `bin_full` also fills the waste bin: with `failed`, a box that stopped on its way, as the Purobot Max Pro 2's manual says; with `completed`, one that says so once done, as a real Pura Max 2 does. |
+| `PUT /mock/devices/{id}/maintenance` | `on`: boolean, `ago_sec?`, `resetting_sec?` (default `busy`) | Puts the box in maintenance, since `ago_sec`, or takes it out as its own buttons would: `resetting` for `resetting_sec`, then idle. |
+| `PUT /mock/devices/{id}/deaf` | `deaf`: boolean | A box that takes its buttons and does nothing: the action is accepted, no report follows. |
 | `POST /mock/devices/{id}/offline`, `/online` | | Sends a `device` message; an MQTT device falls back to `http` while offline. |
 | `POST /mock/devices/{id}/remove` | | Sends `device_removed`; a reset brings the device back. |
 | `PUT /mock/devices/{id}/talk` | `talk`: `available`, `needs_patcher`, `device_unreachable` or `unsupported` | Sets whether the device can be talked through, with a `device` message. |

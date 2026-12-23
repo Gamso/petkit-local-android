@@ -94,7 +94,8 @@ class TalkHub(
 
     /**
      * Takes [deviceId]'s talk slot for [talker], or the refusal: one the control API queued, then
-     * [availability] (the device's `talk`) when it is not `available`, then `busy`.
+     * [availability] (the device's `talk`) when it is not `available`, then `busy`. A talk told
+     * to close holds the slot no more: its phone may learn it before [remove] is called.
      */
     fun open(
         talker: Talker,
@@ -103,7 +104,7 @@ class TalkHub(
         synchronized(lock) {
             pendingRefusals.removeFirstOrNull()?.let { return@synchronized it }
             refusalOf(availability)?.let { return@synchronized it }
-            if (talkers.any { it.deviceId == talker.deviceId }) {
+            if (talkers.any { it.deviceId == talker.deviceId && it.closeCode == null }) {
                 return@synchronized TalkRefusal(BUSY, "someone is already talking through this device; try again when they stop")
             }
             talkers += talker

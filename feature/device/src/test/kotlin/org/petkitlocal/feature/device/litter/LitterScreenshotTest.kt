@@ -4,21 +4,29 @@
 package org.petkitlocal.feature.device.litter
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.petkitlocal.core.designsystem.component.PkConfirmDialogContent
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.litter.MaintenanceStage
+import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.ScreenshotVariant
 import org.petkitlocal.core.ui.PreviewImages
+import org.petkitlocal.core.ui.rememberServerLabels
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.DeviceNavigation
+import org.petkitlocal.feature.device.R
 import org.petkitlocal.feature.device.common.LiveCardUi
 import org.petkitlocal.feature.device.common.RecentClipsUi
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -137,6 +145,69 @@ class LitterScreenshotTest(private val variant: ScreenshotVariant) {
             Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
                 HotspotDialogContent(hotspot, sending = emptySet(), onAction = {}, onDismiss = {})
             }
+        }
+    }
+
+    /**
+     * What the box is at (issue #155), on its page: emptying, paused by a pet, in maintenance with
+     * the way out first in the sheet, and the remover to take off.
+     */
+    @Test
+    fun work() {
+        val states = mapOf(
+            "litter_dumping" to LitterFixtures.work(LitterFixtures.dumping, LitterFixtures.asked()),
+            "litter_maintenance" to LitterFixtures.work(LitterFixtures.inMaintenance),
+            "litter_remover" to LitterFixtures.work(LitterFixtures.emptied, LitterFixtures.asked()),
+        )
+        states.forEach { (name, work) ->
+            if (variant.toString() in setOf("light_en_100", "dark_fr_100")) {
+                capture(name) { PreviewImages { Screen(LitterFixtures.working(work)) } }
+            }
+        }
+    }
+
+    /** Every other state of these cards, one under the other, in every variant. */
+    @Test
+    @Config(qualifiers = "w360dp-h2200dp-xhdpi", sdk = [36])
+    fun workCards() {
+        val asked = LitterFixtures.asked()
+        val late = LitterFixtures.asked(90)
+        val states = listOf(
+            LitterFixtures.work(LitterFixtures.paused, asked),
+            LitterFixtures.work(LitterFixtures.pura, asked),
+            LitterFixtures.work(LitterFixtures.pura, late),
+            LitterFixtures.work(LitterFixtures.binFull, asked),
+            LitterFixtures.work(LitterFixtures.pura, maintenance = MaintenanceStage.EnterAsked),
+            LitterFixtures.work(LitterFixtures.pura, maintenance = MaintenanceStage.EnterUnconfirmed),
+            LitterFixtures.work(LitterFixtures.inMaintenance, maintenance = MaintenanceStage.ExitAsked),
+            LitterFixtures.work(LitterFixtures.inMaintenance, maintenance = MaintenanceStage.ExitUnconfirmed),
+            LitterFixtures.work(LitterFixtures.inMaintenance, maintenance = MaintenanceStage.Leaving),
+        )
+        capture("litter_work_cards") {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.background(PkTheme.colors.background).padding(16.dp),
+            ) {
+                states.forEach {
+                    LitterWorkCards(it, emptySet(), Household.today, Household.zone, LitterWorkCallbacks())
+                }
+            }
+        }
+    }
+
+    /** Dump Litter once its steps are known. */
+    @Test
+    fun dumpConfirmation() = capture("litter_dump_confirmation") {
+        Box(Modifier.background(PkTheme.colors.background).padding(16.dp)) {
+            val name = rememberServerLabels().action("dump_litter", "Dump Litter")
+            PkConfirmDialogContent(
+                title = stringResource(R.string.device_confirm_title, name),
+                message = stringResource(R.string.dump_confirm_message),
+                confirmLabel = name,
+                onConfirm = {},
+                onDismiss = {},
+                details = { DumpReminders(onSeeSteps = {}) },
+            )
         }
     }
 

@@ -1,5 +1,6 @@
 package org.petkitlocal.feature.device.litter
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -25,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import java.util.Locale
@@ -36,6 +38,9 @@ import org.junit.runner.RunWith
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.litter.MaintenanceStage
+import org.petkitlocal.core.domain.model.Device
+import org.petkitlocal.core.domain.repository.DumpRun
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.ui.LiveCardTestTags
 import org.petkitlocal.core.ui.RecentClipsTestTags
@@ -68,6 +73,8 @@ class LitterScreenTest {
         onOpenHistory = { calls += "history:$it" },
         onOpenHistoryOn = { id, day -> calls += "history:$id:$day" },
         onOpenDevice = { calls += "device:$it" },
+        onOpenDumpGuide = { calls += "dump-guide:$it" },
+        onOpenAddLitter = { calls += "add-litter:$it" },
     )
 
     private val callbacks = LitterCallbacks(
@@ -76,6 +83,8 @@ class LitterScreenTest {
         onPetFilter = { calls += "pet:$it" },
         onSelectDay = { calls += "day:$it" },
         onHotspot = { calls += "hotspot:$it" },
+        onDumpDone = { calls += "dump-done" },
+        onForgetRequest = { calls += "forget" },
         commands = PageCommandCallbacks(
             onAction = { calls += "action:${it.key}" },
             onConfirmAction = { calls += "confirm" },
@@ -479,5 +488,89 @@ class LitterScreenTest {
     fun `in French, it is the Pura Air's light`() {
         show(LitterFixtures.withPuraAir)
         compose.onNodeWithText("Lumière du Pura Air").assertIsDisplayed()
+    }
+
+    private fun working(device: Device, dump: DumpRun? = null, maintenance: MaintenanceStage? = null) =
+        LitterFixtures.working(LitterFixtures.work(device, dump, maintenance))
+
+    @Test
+    fun `a running cycle shows its time, an estimate of what is left, and Pause`() {
+        show(working(LitterFixtures.dumping, LitterFixtures.asked()))
+        compose.onNodeWithText("Emptying the drum").assertIsDisplayed()
+        compose.onNodeWithText("Running for 1:12").assertIsDisplayed()
+        compose.onNodeWithText("Estimated time left: about 5 min").assertIsDisplayed()
+        compose.onNodeWithTag(LitterWorkTestTags.action("pause")).performClick()
+        compose.onNodeWithText("See the steps").performClick()
+        assertEquals(listOf("action:pause", "dump-guide:1002"), calls)
+    }
+
+    @Test
+    fun `a paused cycle says why, what to check, and resumes`() {
+        show(working(LitterFixtures.paused))
+        compose.onNodeWithText("Paused: a pet came near").assertIsDisplayed()
+        compose.onNodeWithText("check that no pet", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(LitterWorkTestTags.action("resume")).performClick()
+        assertEquals(listOf("action:resume"), calls)
+    }
+
+    @Test
+    fun `maintenance says since when, and the way out is on the banner and first in the sheet`() {
+        show(working(LitterFixtures.inMaintenance))
+        compose.onNodeWithText("In maintenance").assertIsDisplayed()
+        compose.onNodeWithText("25 min", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag(LitterWorkTestTags.action("maintenance_stop")).performClick()
+        compose.onNode(
+            hasText("Exit Maintenance") and hasAnyAncestor(hasTestTag(DeviceTestTags.ACTION_SHEET)),
+        ).performClick()
+        compose.onNodeWithTag(LitterWorkTestTags.MAINTENANCE).assertIsDisplayed()
+        assertEquals(listOf("action:maintenance_stop", "action:maintenance_stop"), calls)
+    }
+
+    @Test
+    fun `an exit the box did not confirm keeps the banner and offers to try again`() {
+        show(working(LitterFixtures.inMaintenance, maintenance = MaintenanceStage.ExitUnconfirmed))
+        compose.onNodeWithText("In maintenance").assertIsDisplayed()
+        compose.onNodeWithText("did not confirm", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("action:maintenance_stop"), calls)
+    }
+
+    @Test
+    fun `after an emptying the remover's card stays until Done, and offers what comes next`() {
+        show(working(LitterFixtures.emptied, LitterFixtures.asked()))
+        compose.onNodeWithText("Emptied in 5:37").assertIsDisplayed()
+        compose.onNodeWithText("Clean the drum").performClick()
+        compose.onNode(hasText("Add litter") and hasAnyAncestor(hasTestTag(LitterWorkTestTags.DUMP))).performClick()
+        compose.onNodeWithText("Done").performClick()
+        assertEquals(listOf("action:maintenance_start", "add-litter:1002", "dump-done"), calls)
+    }
+
+    @Test
+    fun `dumping opens the guide the first times, and a model without verified steps only confirms`() {
+        val state = mutableStateOf(working(LitterFixtures.pura))
+        compose.setContent { PkTheme { LitterScreen(state.value, navigation, callbacks) } }
+        fun dump() {
+            compose.onNodeWithTag(DeviceTestTags.SHEET_MORE).performClick()
+            compose.onNodeWithText("Dump Litter").performScrollTo().performClick()
+        }
+        dump()
+        state.value = working(LitterFixtures.pura.copy(type = "t6"))
+        dump()
+        state.value = working(LitterFixtures.pura).let { it.copy(work = it.work?.copy(dumpStepsKnown = true)) }
+        dump()
+        assertEquals(
+            listOf("hotspot:null", "dump-guide:1002", "action:dump_litter", "action:dump_litter"),
+            calls,
+        )
+    }
+
+    @Test
+    fun `the short confirmation recalls the steps and leads back to them`() {
+        val dump = LitterFixtures.actionsT4.first { it.key == "dump_litter" }
+        show(working(LitterFixtures.pura).copy(commands = CommandState(confirming = dump)))
+        compose.onNodeWithText("A new bag is in the waste bin").assertIsDisplayed()
+        compose.onNodeWithText("Take the remover off").assertIsDisplayed()
+        compose.onNodeWithText("See the steps again").performClick()
+        assertEquals(listOf("dismiss", "dump-guide:1002"), calls)
     }
 }

@@ -28,6 +28,8 @@ import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
 import org.petkitlocal.core.domain.devicepage.RefreshEarlierDaysUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
 import org.petkitlocal.core.domain.litter.LitterBoxPage
+import org.petkitlocal.core.domain.litter.LitterWork
+import org.petkitlocal.core.domain.litter.LitterWorkUseCases
 import org.petkitlocal.core.domain.litter.ObserveLitterBoxUseCase
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.EntityValue
@@ -54,6 +56,10 @@ data class LitterUiState(
     val zone: ZoneId = ZoneId.systemDefault(),
     /** The pet the chart shows, or every pet. */
     val petFilter: Long? = null,
+    /** What the box is at now: a cycle, maintenance, an emptying to finish by hand (issue #155). */
+    val work: LitterWork? = null,
+    /** The phone's day, which times "since" are said against. */
+    val today: LocalDate = LocalDate.now(zone),
     /** The part whose explanation is open. */
     val openPart: DevicePart? = null,
 ) : PageLoadState {
@@ -71,9 +77,11 @@ data class LitterUiState(
  */
 @OptIn(ExperimentalCoroutinesApi::class) // flatMapLatest
 @HiltViewModel
+@Suppress("LongParameterList") // One use case per thing the page reads or does.
 class LitterViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeLitterBox: ObserveLitterBoxUseCase,
+    private val litter: LitterWorkUseCases,
     observeLiveUpdates: ObserveLiveUpdatesUseCase,
     private val refreshPage: RefreshDevicePageUseCase,
     private val refreshEarlierDays: RefreshEarlierDaysUseCase,
@@ -89,18 +97,20 @@ class LitterViewModel @Inject constructor(
 
     /** The day picked on the day card's strip; null follows today, across midnight too. */
     private val selected = MutableStateFlow<LocalDate?>(null)
-    private val local = MutableStateFlow(LitterUiState(zone = clock.zone))
+    private val local = MutableStateFlow(LitterUiState(zone = clock.zone, today = today()))
 
     val uiState: StateFlow<LitterUiState> = combine(
         combine(day, selected, ::Pair).flatMapLatest { (today, picked) -> observeLitterBox(deviceId, today, picked) },
         observeLiveUpdates(),
         commands.state,
+        litter.observe(deviceId),
         local,
-    ) { page, live, commands, state ->
-        state.copy(page = page, loaded = true, liveUnreachable = live.isUnreachable(), commands = commands)
+    ) { page, live, commands, work, state ->
+        state.copy(page = page, loaded = true, liveUnreachable = live.isUnreachable(), commands = commands, work = work)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), local.value)
 
     init {
+        viewModelScope.launch { litter.trackDump(deviceId) }
         onRefresh()
     }
 
@@ -109,6 +119,7 @@ class LitterViewModel @Inject constructor(
         local.update { it.copy(refreshing = true) }
         viewModelScope.launch {
             day.value = today()
+            local.update { it.copy(today = day.value) }
             val result = refreshPage(day.value)
             local.update { it.copy(refreshing = false, refreshError = (result as? Outcome.Failure)?.error) }
             // The strip's earlier days, once the page is drawn: a request per day, which the page
@@ -143,6 +154,15 @@ class LitterViewModel @Inject constructor(
     }
 
     fun onConfirmAction() = commands.onConfirm()
+
+    /** "Done" on the emptying's card: the remover is off, or the emptying never started. */
+    fun onDumpDone() {
+        val stage = uiState.value.work?.dump
+        viewModelScope.launch { litter.finishDump(deviceId, stage) }
+    }
+
+    /** "Not now" on a maintenance request the box did not confirm. */
+    fun onForgetRequest() = litter.forgetRequest(deviceId)
 
     fun onDismissConfirmation() = commands.onDismissConfirmation()
 

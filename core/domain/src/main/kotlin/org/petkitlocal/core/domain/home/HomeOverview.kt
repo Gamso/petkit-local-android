@@ -1,5 +1,6 @@
 package org.petkitlocal.core.domain.home
 
+import org.petkitlocal.core.domain.litter.Maintenance
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.Pet
 
@@ -22,6 +23,8 @@ data class DeviceOverview(
     val dayEvents: List<DayEvent>,
     /** For a Bluetooth accessory with a card of its own (a fountain): the device relaying it. */
     val relay: String? = null,
+    /** A litter box out of service, or asked into or out of it: its card says so, and offers the way out. */
+    val maintenance: Maintenance? = null,
 )
 
 /** One pet chip. */

@@ -89,8 +89,22 @@ object DeviceActionOrder {
      * and nothing else changes. Pinned, a maintenance or destructive action is in view like any
      * other, and a destructive one is still confirmed when pressed. [ActionLayout.more] holds
      * every action not in view, in the app's order, whoever chose the row.
+     *
+     * [first] is the key of the action that matters most now (leaving maintenance, while the box
+     * is in it): it takes the first slot, whoever chose the row, whose other actions follow.
      */
-    fun layout(actions: List<DeviceAction>, pinned: List<String>? = null, visible: Int = VISIBLE): ActionLayout {
+    fun layout(
+        actions: List<DeviceAction>,
+        pinned: List<String>? = null,
+        visible: Int = VISIBLE,
+        first: String? = null,
+    ): ActionLayout {
+        val urgent = actions.firstOrNull { it.key == first }
+        if (urgent != null && visible > 0) {
+            val rest = layout(actions - urgent, pinned?.minus(urgent.key), visible)
+            val kept = rest.main.take(visible - 1)
+            return ActionLayout(main = listOf(urgent) + kept, more = rest.main.drop(kept.size) + rest.more)
+        }
         val (destructive, safe) = actions.partition { it.destructive }
         val (maintenance, everyday) = safe.partition(::isMaintenance)
         // sortedBy is stable: equal ranks keep the server's order.

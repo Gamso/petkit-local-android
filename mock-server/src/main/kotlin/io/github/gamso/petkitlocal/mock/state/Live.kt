@@ -10,10 +10,8 @@ import kotlin.math.roundToInt
  * running with 0 s sees the whole sequence at once and a demo sees it unfold.
  */
 
-private const val IDLE = -1
-
 /** Whether the device still exists as this object (a reset or a removal drops it). */
-private fun World.alive(device: MockDevice) = devices[device.id] === device
+internal fun World.alive(device: MockDevice) = devices[device.id] === device
 
 private fun MockDevice.incr(
     path: String,
@@ -22,7 +20,7 @@ private fun MockDevice.incr(
     if (path in doc || model.entities.any { it.valuePath == path }) this[path] = (number(path) ?: 0.0) + by
 }
 
-private fun MockDevice.setIfShown(
+internal fun MockDevice.setIfShown(
     path: String,
     value: Any?,
 ) {
@@ -77,77 +75,6 @@ fun World.playVisit(
         if (auto) later(config.busySec) { if (alive(device)) runLitterCycle(device, "5", Reason.AUTO, attachTo = finished) }
     }
     return started.id
-}
-
-/**
- * A litter box's mechanism runs: `device_status` moves to the work mode, back to idle after
- * `busySec`, and the completion lands in the history — on [attachTo]'s card for a cleaning after
- * a visit, otherwise as a card of its own that replaces the in-progress one.
- */
-fun World.runLitterCycle(
-    device: MockDevice,
-    eventType: String,
-    reason: Reason,
-    attachTo: Card? = null,
-) {
-    val (workState, what) =
-        when (eventType) {
-            "5" -> 0 to "cleaning"
-            "6" -> 1 to "litter empty"
-            "8" -> 2 to "deodorizing"
-            "7" -> 3 to "reset"
-            "12" -> 4 to "levelling"
-            else -> error("no cycle for event $eventType")
-        }
-    // A box already running a cycle ignores another start, as the firmware does.
-    if (device.isBusy) return
-    val start = clock.now()
-    val startRow =
-        change(device) {
-            device["state.workingState"] = workState
-            cleaningStart(device, start, reason)
-        }
-    if (attachTo == null) publish(card(startRow, "event"))
-    device.busyJob?.cancel()
-    device.busyJob =
-        later(config.busySec) {
-            if (!alive(device)) return@later
-            finishCycle(device, eventType, reason, what, startRow, attachTo)
-        }
-}
-
-private fun World.finishCycle(
-    device: MockDevice,
-    eventType: String,
-    reason: Reason,
-    what: String,
-    startRow: EventRow,
-    attachTo: Card?,
-) {
-    val done =
-        change(device) {
-            device["state.workingState"] = IDLE
-            when (eventType) {
-                "5" -> {
-                    device.setIfShown("state.lastClean", iso(clock.now()))
-                    device.number("state.sandPercent")?.let { device["state.sandPercent"] = max(0.0, it - 1) }
-                    device.number("state.sandWeight")?.let { device["state.sandWeight"] = max(0.0, it - 60) }
-                }
-
-                "6" -> {
-                    device.setIfShown("state.sandPercent", 0)
-                    device.setIfShown("state.sandWeight", 0)
-                    device.setIfShown("state.lastClean", iso(clock.now()))
-                }
-            }
-            cleaningDone(device, clock.now(), reason, eventType, what)
-        }
-    if (attachTo != null && timeline.cards[attachTo.id] === attachTo) {
-        attachTo.steps += listOf(startRow.id, done.id)
-        publish(attachTo)
-    } else {
-        publish(cleaningCard(startRow, done), replaces = listOf(startRow.id))
-    }
 }
 
 /** A feeder serves [portions] (or [a1]/[a2] on a Dual-Hopper); one still dispensing ignores it. */
@@ -268,7 +195,7 @@ fun World.clearError(device: MockDevice): Card {
 }
 
 /** A cycle that only moves state: on for `busySec`, then back. */
-private fun World.pulse(
+internal fun World.pulse(
     device: MockDevice,
     path: String,
     on: Any,
@@ -315,12 +242,14 @@ private val RESETS =
  * What a button does to the fake device. Called after the route checked the action exists for
  * this model and that a destructive one was confirmed. Buttons with nothing a sensor of ours
  * shows (light, power_on, power_off, play_sound) are delivered and change nothing. A restart
- * takes the device off line for a while.
+ * takes the device off line for a while. A litter box told to ignore its buttons (`deaf`) does
+ * nothing: the server passed the command on, and no report ever follows.
  */
 fun World.runAction(
     device: MockDevice,
     key: String,
 ) {
+    if (device.mechanism.deaf) return
     LITTER_CYCLES[key]?.let { return runLitterCycle(device, it, Reason.MANUAL) }
     PULSES[key]?.let { (path, on, off) -> return pulse(device, path, on, off) }
     RESETS[key]?.let { (path, value) -> return change(device) { device.setIfShown(path, value) } }
@@ -340,49 +269,12 @@ fun World.runAction(
  */
 private fun World.restart(device: MockDevice) {
     device.busyJob?.cancel()
+    if (device.mechanism.cycle != null) endCycle(device, CycleResult.UNKNOWN)
     setOnline(device, false)
     device.busyJob =
         later(config.busySec) {
             if (alive(device)) setOnline(device, true)
         }
-}
-
-private fun World.litterControl(
-    device: MockDevice,
-    key: String,
-) {
-    val workState = device.number("state.workingState")?.toInt()
-    when (key) {
-        "maintenance_start" -> {
-            device.busyJob?.cancel()
-            change(device) { device["state.workingState"] = MAINTENANCE }
-        }
-
-        "maintenance_stop" -> {
-            change(device) { device["state.workingState"] = IDLE }
-        }
-
-        // The device stops where it is; resume finishes the cycle.
-        "pause" -> {
-            if (device.isBusy) device.busyJob?.cancel()
-        }
-
-        "resume" -> {
-            val paused = workState != null && workState != IDLE && workState != MAINTENANCE
-            if (paused && !device.isBusy) {
-                device.busyJob = later(config.busySec) { if (alive(device)) change(device) { device["state.workingState"] = IDLE } }
-            }
-        }
-
-        "finish_litter_calibration" -> {
-            val idle = workState == IDLE && !device.isBusy
-            val catInside = device["state.petInTime"]?.let(MockDevice::truthy) == true
-            if (!device.online || !idle || catInside) {
-                throw ApiException(422, "refused", "Wait until the device is online, idle and no cat is inside")
-            }
-            pulse(device, "state.workingState", LITTER_CALIBRATION, IDLE)
-        }
-    }
 }
 
 private fun World.moveCamera(
@@ -441,9 +333,6 @@ private fun World.deepClean(device: MockDevice) {
         later(0.0) { if (timeline.cards[card.id] === card) publish(card) }
     }
 }
-
-private const val MAINTENANCE = 9
-private const val LITTER_CALIBRATION = 6
 
 private fun portionsOf(
     device: MockDevice,

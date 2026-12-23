@@ -25,6 +25,11 @@
                 android:value="Holds the connection to the user's own petkit-local server, which sends its notifications over it" />
         </service>
 
+        <!-- The reminder of a litter box left in maintenance, and its "Exit maintenance". -->
+        <receiver
+            android:name=".MaintenanceReceiver"
+            android:exported="false" />
+
         <receiver
             android:name=".StartReceiver"
             android:exported="false">

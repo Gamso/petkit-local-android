@@ -28,8 +28,11 @@ import org.petkitlocal.feature.auth.signInScreen
 import org.petkitlocal.feature.device.DeviceNavigation
 import org.petkitlocal.feature.device.deviceScreen
 import org.petkitlocal.feature.device.deviceSettingsScreen
+import org.petkitlocal.feature.device.litterGuideScreens
+import org.petkitlocal.feature.device.navigateToAddLitter
 import org.petkitlocal.feature.device.navigateToDevice
 import org.petkitlocal.feature.device.navigateToDeviceSettings
+import org.petkitlocal.feature.device.navigateToDumpGuide
 import org.petkitlocal.feature.history.clipScreen
 import org.petkitlocal.feature.history.historyScreen
 import org.petkitlocal.feature.history.navigateToClip
@@ -112,6 +115,7 @@ fun PetkitNavHost(
         )
         deviceScreen(navController.deviceNavigation(back))
         deviceSettingsScreen(onBack = back)
+        litterGuideScreens(onBack = back, onAddLitter = { deviceId -> navController.navigateToAddLitter(deviceId) })
         historyScreen(onBack = back)
         clipScreen(onBack = back)
         petsScreens(
@@ -158,6 +162,8 @@ private fun NavController.deviceNavigation(back: () -> Unit) = DeviceNavigation(
     onOpenHistoryOn = { deviceId, day -> navigateToHistory(deviceId = deviceId, day = day) },
     onOpenDevice = { deviceId -> navigateToDevice(deviceId) },
     onOpenClip = { clip -> navigateToClip(clip) },
+    onOpenDumpGuide = { deviceId -> navigateToDumpGuide(deviceId) },
+    onOpenAddLitter = { deviceId -> navigateToAddLitter(deviceId) },
 )
 
 /**

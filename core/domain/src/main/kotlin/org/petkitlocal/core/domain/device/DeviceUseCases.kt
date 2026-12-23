@@ -4,6 +4,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.Outcome
+import org.petkitlocal.core.domain.litter.FollowLitterActionUseCase
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.Entity
@@ -25,14 +26,20 @@ class RefreshDevicesUseCase @Inject constructor(private val devices: DeviceRepos
 /**
  * Presses one of a device's buttons. A destructive one cannot be undone, so it is sent only once
  * the user [confirmed] it, and then with `confirm: true`; unconfirmed, it is refused here with
- * the server's own code, [CONFIRMATION_REQUIRED], before any request.
+ * the server's own code, [CONFIRMATION_REQUIRED], before any request. Once accepted, [follow]
+ * remembers what the app has to follow of it.
  */
-class RunDeviceActionUseCase @Inject constructor(private val commands: DeviceCommandRepository) {
+class RunDeviceActionUseCase @Inject constructor(
+    private val commands: DeviceCommandRepository,
+    private val follow: FollowLitterActionUseCase,
+) {
     suspend operator fun invoke(deviceId: Long, action: DeviceAction, confirmed: Boolean): Outcome<CommandDelivery> {
         if (action.destructive && !confirmed) {
             return Outcome.Failure(DomainError.Validation(field = null, code = CONFIRMATION_REQUIRED, message = ""))
         }
-        return commands.runAction(deviceId, action.key, confirm = action.destructive)
+        val result = commands.runAction(deviceId, action.key, confirm = action.destructive)
+        if (result is Outcome.Success) follow(deviceId, action.key)
+        return result
     }
 
     companion object {

@@ -74,4 +74,14 @@
     <string name="home_notifications_blocked">Les notifications sont activées sur ce téléphone, mais aucune ne peut s\'afficher tant qu\'Android ne les autorise pas.</string>
     <string name="home_notifications_allow">Autoriser</string>
     <string name="home_notifications_not_now">Plus tard</string>
+
+    <!-- A litter box in maintenance; its title is "<what> · <device>" (home_alert_line). -->
+    <string name="home_maintenance">En maintenance</string>
+    <string name="home_maintenance_leaving">Sortie de maintenance</string>
+    <string name="home_maintenance_since">Depuis %1$s</string>
+    <string name="home_maintenance_sending">Envoi…</string>
+    <string name="home_maintenance_exit_asked">Demande envoyée. Le bac reste hors service jusqu\'à sa confirmation.</string>
+    <string name="home_maintenance_unconfirmed">Le bac n\'a pas confirmé. Vérifiez qu\'il est allumé et connecté.</string>
+    <string name="home_maintenance_failed">Non envoyé. %1$s</string>
+    <string name="home_maintenance_try_again">Réessayer</string>
 </resources>

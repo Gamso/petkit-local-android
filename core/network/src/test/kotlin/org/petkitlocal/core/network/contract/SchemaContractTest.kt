@@ -51,6 +51,8 @@ import org.petkitlocal.core.network.dto.FeedingPlanDto
 import org.petkitlocal.core.network.dto.FeedingPlanResultDto
 import org.petkitlocal.core.network.dto.FeedingPlanWriteDto
 import org.petkitlocal.core.network.dto.InfoDto
+import org.petkitlocal.core.network.dto.LitterCycleDto
+import org.petkitlocal.core.network.dto.LitterCycleEndDto
 import org.petkitlocal.core.network.dto.LoginRequestDto
 import org.petkitlocal.core.network.dto.LoginResponseDto
 import org.petkitlocal.core.network.dto.MealDto
@@ -107,6 +109,8 @@ class SchemaContractTest {
         "DeviceSummary" to DeviceSummaryDto.serializer(),
         "DeviceDetail" to DeviceDetailDto.serializer(),
         "AccessoryRef" to AccessoryRefDto.serializer(),
+        "LitterCycle" to LitterCycleDto.serializer(),
+        "LitterCycleEnd" to LitterCycleEndDto.serializer(),
         "Action" to ActionDto.serializer(),
         "ActionRequest" to ActionRequestDto.serializer(),
         "WriteResult" to WriteResultDto.serializer(),

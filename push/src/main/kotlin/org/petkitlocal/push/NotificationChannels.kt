@@ -14,6 +14,9 @@ import org.petkitlocal.core.domain.settings.NotificationKinds
 object NotificationChannels {
     const val CONNECTION = "connection"
 
+    /** The phone's own reminder of a litter box left in maintenance. */
+    const val MAINTENANCE = "maintenance"
+
     /** The channel of a kind this app does not know yet. */
     const val OTHER = "kind_other"
 
@@ -63,6 +66,10 @@ object NotificationChannels {
         val other = NotificationChannelCompat.Builder(OTHER, NotificationManagerCompat.IMPORTANCE_DEFAULT)
             .setName(context.getString(R.string.push_channel_other))
             .build()
-        manager.createNotificationChannelsCompat(listOf(connection) + kinds + other)
+        val maintenance =
+            NotificationChannelCompat.Builder(MAINTENANCE, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName(context.getString(R.string.push_channel_maintenance))
+                .build()
+        manager.createNotificationChannelsCompat(listOf(connection) + kinds + maintenance + other)
     }
 }

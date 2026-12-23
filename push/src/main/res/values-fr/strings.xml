@@ -9,6 +9,7 @@
     <string name="push_channel_food_low">Croquettes bientôt épuisées</string>
     <string name="push_channel_consumable">Consommables</string>
     <string name="push_channel_offline">Appareil hors ligne</string>
+    <string name="push_channel_maintenance">Bac à litière resté en maintenance</string>
     <string name="push_channel_other">Autres alertes</string>
 
     <string name="push_ongoing_connecting">Connexion au serveur…</string>
@@ -57,4 +58,13 @@
     <string name="push_liquid_low_text">Remplissez le liquide désodorisant de %1$s.</string>
     <string name="push_other_title">Alerte de votre serveur</string>
     <string name="push_other_text">%1$s : ouvrez Patoune pour la voir.</string>
+
+    <!-- The phone's own reminder of a box left in maintenance. %1$s is its name, or a time. -->
+    <string name="push_maintenance_title">%1$s est toujours en maintenance</string>
+    <string name="push_maintenance_text">Depuis %1$s. Il ne nettoiera pas tant que la maintenance n\'est pas terminée.</string>
+    <string name="push_maintenance_unchecked">Depuis %1$s, aux dernières nouvelles : votre serveur est injoignable pour vérifier.</string>
+    <string name="push_maintenance_exit">Quitter la maintenance</string>
+    <string name="push_maintenance_exiting">Demande envoyée. Le bac reste hors service jusqu\'à sa confirmation.</string>
+    <string name="push_maintenance_unconfirmed">Le bac n\'a pas confirmé sa sortie de maintenance. Vérifiez qu\'il est allumé et connecté.</string>
+    <string name="push_maintenance_not_sent">La demande n\'a pas pu être envoyée : votre serveur ne l\'a pas prise.</string>
 </resources>

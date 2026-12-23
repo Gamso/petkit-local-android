@@ -7,16 +7,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.devicepage.DevicePart
+import org.petkitlocal.core.domain.litter.DumpProcedures
 import org.petkitlocal.core.domain.litter.LitterBoxPage
+import org.petkitlocal.core.domain.litter.LitterWork
+import org.petkitlocal.core.domain.litter.MaintenanceRules
+import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.ui.rememberServerLabels
 import org.petkitlocal.feature.device.DeviceNavigation
+import org.petkitlocal.feature.device.R
+import org.petkitlocal.feature.device.common.ActionConfirmation
 import org.petkitlocal.feature.device.common.CameraLiveCard
 import org.petkitlocal.feature.device.common.CameraLiveFullscreen
 import org.petkitlocal.feature.device.common.DeviceHeader
@@ -35,6 +43,10 @@ data class LitterCallbacks(
     val onPetFilter: (Long?) -> Unit = {},
     val onSelectDay: (LocalDate) -> Unit = {},
     val onHotspot: (DevicePart?) -> Unit = {},
+    /** "Done": the remover is off after an emptying. */
+    val onDumpDone: () -> Unit = {},
+    /** "Not now" on a maintenance request the box did not confirm. */
+    val onForgetRequest: () -> Unit = {},
     val commands: PageCommandCallbacks = PageCommandCallbacks(),
 )
 
@@ -56,6 +68,8 @@ internal fun LitterRoute(navigation: DeviceNavigation, viewModel: LitterViewMode
             onPetFilter = viewModel::onPetFilter,
             onSelectDay = viewModel::onSelectDay,
             onHotspot = viewModel::onHotspot,
+            onDumpDone = viewModel::onDumpDone,
+            onForgetRequest = viewModel::onForgetRequest,
             commands = PageCommandCallbacks(
                 onAction = viewModel::onAction,
                 onConfirmAction = viewModel::onConfirmAction,
@@ -85,22 +99,26 @@ internal fun LitterScreen(
     live: LiveCardUi = LiveCardUi(),
 ) {
     val page = uiState.page
+    val work = uiState.work
     val tint = PkTheme.colors.heroLitter
+    val onAction = rememberLitterAction(work, navigation, callbacks)
     DevicePageScaffold(
-        actions = page?.actions.orEmpty(),
+        actions = sheetActions(page, work),
         commands = uiState.commands,
         refreshing = uiState.refreshing && page != null,
         onRefresh = callbacks.onRefresh,
-        callbacks = callbacks.commands,
+        callbacks = callbacks.commands.copy(onAction = onAction),
         modifier = modifier,
         // A camera's page has no pills: their actions are the sheet's.
         hotspots = page?.takeUnless { it.device.isCamera }?.hotspots.orEmpty(),
         initiallyExpanded = initiallyExpanded,
+        firstAction = MaintenanceRules.STOP.takeIf { work?.maintenance?.isOn == true },
+        confirmation = { action -> LitterConfirmation(action, work, navigation, callbacks.commands) },
     ) {
         if (page == null) {
             missingPage(uiState, tint, navigation.onBack, callbacks.onRefresh)
         } else {
-            litterContent(page, uiState, navigation, callbacks, live)
+            litterContent(page, uiState, navigation, callbacks, onAction, live)
             recentClips(page.device, clips, Modifier.gutter())
         }
     }
@@ -109,7 +127,7 @@ internal fun LitterScreen(
         HotspotDialog(
             hotspot = hotspot,
             sending = uiState.commands.sending,
-            onAction = callbacks.commands.onAction,
+            onAction = onAction,
             onDismiss = { callbacks.onHotspot(null) },
             accessory = page?.puraAir?.takeIf { hotspot.part == DevicePart.PuraAirSpray },
             onOpenAccessory = {
@@ -120,11 +138,96 @@ internal fun LitterScreen(
     }
 }
 
+/** The box's own actions, and the way to the "Add litter" guide where it has what the guide needs. */
+@Composable
+private fun sheetActions(page: LitterBoxPage?, work: LitterWork?): List<DeviceAction> {
+    val actions = page?.actions.orEmpty()
+    if (work?.canGuideAddingLitter != true) return actions
+    val title = stringResource(R.string.add_litter_title)
+    return remember(actions, title) { actions + DeviceAction(SHEET_ADD_LITTER, title, destructive = false) }
+}
+
+private const val SHEET_ADD_LITTER = "litter:add"
+
+/** A tap on an action, wherever it is: some lead to a guide, the rest go to the box. */
+@Composable
+private fun rememberLitterAction(
+    work: LitterWork?,
+    navigation: DeviceNavigation,
+    callbacks: LitterCallbacks,
+): (DeviceAction) -> Unit = remember(work, navigation, callbacks) {
+    { action ->
+        when {
+            work == null -> callbacks.commands.onAction(action)
+
+            action.key == SHEET_ADD_LITTER -> navigation.onOpenAddLitter(work.device.id)
+
+            work.opensDumpGuide(action.key) -> {
+                callbacks.onHotspot(null)
+                navigation.onOpenDumpGuide(work.device.id)
+            }
+
+            else -> callbacks.commands.onAction(action)
+        }
+    }
+}
+
+/** Emptying says what to do before and after, on a model whose steps are verified; the rest asks as usual. */
+@Composable
+private fun LitterConfirmation(
+    action: DeviceAction,
+    work: LitterWork?,
+    navigation: DeviceNavigation,
+    callbacks: PageCommandCallbacks,
+) {
+    if (action.key != DumpProcedures.ACTION || work?.procedure == null) {
+        ActionConfirmation(action, callbacks.onConfirmAction, callbacks.onDismissConfirmation)
+        return
+    }
+    DumpConfirmation(
+        action,
+        onConfirm = callbacks.onConfirmAction,
+        onDismiss = callbacks.onDismissConfirmation,
+        onSeeSteps = {
+            callbacks.onDismissConfirmation()
+            navigation.onOpenDumpGuide(work.device.id)
+        },
+    )
+}
+
+/** What the box is at, when it is at something (issue #155). */
+private fun LazyListScope.workItem(
+    uiState: LitterUiState,
+    navigation: DeviceNavigation,
+    callbacks: LitterCallbacks,
+    onAction: (DeviceAction) -> Unit,
+) {
+    val work = uiState.work?.takeIf { it.isShown } ?: return
+    item(key = "work") {
+        LitterWorkCards(
+            work = work,
+            sending = uiState.commands.sending,
+            today = uiState.today,
+            zone = uiState.zone,
+            callbacks = LitterWorkCallbacks(
+                onAction = onAction,
+                onDumpDone = callbacks.onDumpDone,
+                onForgetRequest = callbacks.onForgetRequest,
+                onOpenDumpGuide = { navigation.onOpenDumpGuide(work.device.id) },
+                onOpenAddLitter = { navigation.onOpenAddLitter(work.device.id) },
+            ),
+            modifier = Modifier.gutter(),
+        )
+    }
+}
+
+@Suppress("LongParameterList") // What the page shows, and its three ways out.
 private fun LazyListScope.litterContent(
     page: LitterBoxPage,
     uiState: LitterUiState,
     navigation: DeviceNavigation,
     callbacks: LitterCallbacks,
+    onAction: (DeviceAction) -> Unit,
     live: LiveCardUi,
 ) {
     item(key = "top") {
@@ -164,6 +267,7 @@ private fun LazyListScope.litterContent(
             RefreshBanner(uiState.offline, uiState.refreshError)
         }
     }
+    workItem(uiState, navigation, callbacks, onAction)
     item(key = "today") { TodayCard(page, Modifier.gutter()) }
     item(key = "day") {
         LitterDayCard(

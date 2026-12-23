@@ -63,8 +63,9 @@ abstract class PetkitDatabase : RoomDatabase() {
          * 11: devices keep whether they recognise pets by their face, and pets their face photos
          *     (managing pets from the app).
          * 12: actions keep their description (what Food Replenished really does).
+         * 13: devices keep a litter box's running cycle and how its last one ended.
          */
-        const val VERSION = 12
+        const val VERSION = 13
 
         /** The oldest schema an installed app may hold: the first released one (v0.1.0). */
         const val OLDEST_SUPPORTED_VERSION = 10
@@ -92,8 +93,19 @@ abstract class PetkitDatabase : RoomDatabase() {
             "ALTER TABLE device_actions ADD COLUMN description TEXT",
         )
 
+        /**
+         * 12 to 13: two nullable columns. A litter box reads as having no cycle known until the
+         * next refresh or `hello`; its `device_status` still says what it is doing.
+         */
+        val MIGRATION_12_13: Migration = SqlMigration(
+            12,
+            13,
+            "ALTER TABLE devices ADD COLUMN cycle_json TEXT",
+            "ALTER TABLE devices ADD COLUMN last_cycle_json TEXT",
+        )
+
         /** Every step from a supported version to the next one. */
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_10_11, MIGRATION_11_12)
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
     }
 }
 

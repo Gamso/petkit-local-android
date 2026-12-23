@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A litter box's cycle, maintenance and emptying, and their guides (issue #155). -->
+    <string name="work_try_again">Try again</string>
+    <string name="work_not_now">Not now</string>
+
+    <!-- The progress card. The time left is always called an estimate. -->
+    <string name="cycle_cleaning">Cleaning</string>
+    <string name="cycle_dumping">Emptying the drum</string>
+    <string name="cycle_leveling">Leveling the litter</string>
+    <string name="cycle_running">The drum is turning.</string>
+    <string name="cycle_elapsed">Running for %1$s</string>
+    <plurals name="cycle_left_minutes">
+        <item quantity="one">Estimated time left: about %1$d min</item>
+        <item quantity="other">Estimated time left: about %1$d min</item>
+    </plurals>
+    <string name="cycle_left_under_a_minute">Estimated time left: under a minute</string>
+    <string name="cycle_paused">Paused</string>
+    <string name="cycle_paused_pet_near">Paused: a pet came near</string>
+    <string name="cycle_paused_pet_inside">Paused: a pet went in</string>
+    <string name="cycle_paused_cover">Paused: the cover was opened</string>
+    <string name="cycle_started_ago">Started %1$s ago</string>
+    <string name="cycle_paused_check">Before resuming, check that no pet is in or near the box and that everything is closed.</string>
+
+    <!-- The maintenance banner. -->
+    <string name="maintenance_on">In maintenance</string>
+    <string name="maintenance_since">Since %1$s</string>
+    <string name="maintenance_on_text">The box is out of service: it will not clean until you end the maintenance.</string>
+    <string name="maintenance_enter_asked">Request sent</string>
+    <string name="maintenance_enter_asked_text">The box will say when it is in maintenance.</string>
+    <string name="maintenance_enter_unconfirmed">The box did not confirm</string>
+    <string name="maintenance_check_box">Check that it is on and connected.</string>
+    <string name="maintenance_exit_asked_text">Request sent. The box stays out of service until it confirms.</string>
+    <string name="maintenance_exit_unconfirmed_text">The box did not confirm that it left maintenance. Check that it is on and connected.</string>
+    <string name="maintenance_leaving">Leaving maintenance</string>
+    <string name="maintenance_leaving_text">The drum is going back to its place.</string>
+
+    <!-- After an emptying: the magnetic remover. The app cannot see it, so it only asks. -->
+    <string name="dump_see_steps">See the steps</string>
+    <string name="dump_asked">Emptying requested</string>
+    <string name="dump_asked_text">Waiting for the box to start: up to about 10 seconds.</string>
+    <string name="dump_unconfirmed">The box did not start emptying</string>
+    <string name="dump_take_off">Take the magnetic remover off</string>
+    <string name="dump_took">Emptied in %1$s</string>
+    <string name="dump_take_off_text">Pinch its raised part and pull it out before the box is used again.</string>
+    <string name="dump_done">Done</string>
+    <string name="dump_clean_drum">Clean the drum</string>
+    <string name="dump_remover_is_off">The remover is off</string>
+    <string name="dump_bin_full">The waste bin is full</string>
+    <string name="dump_bin_full_text">Change the bag. If litter is left in the drum, start emptying again; otherwise, take the magnetic remover off.</string>
+    <string name="dump_stopped">The emptying did not finish</string>
+    <string name="dump_stopped_text">Litter may be left in the drum. Start emptying again, or take the magnetic remover off.</string>
+
+    <!-- The short confirmation, once the steps are known. -->
+    <string name="dump_confirm_message">All the litter in the drum is thrown away. This cannot be undone.</string>
+    <string name="dump_confirm_before">Before</string>
+    <string name="dump_confirm_bag">A new bag is in the waste bin</string>
+    <string name="dump_confirm_remover">The magnetic remover is clipped on the sifter</string>
+    <string name="dump_confirm_after">After</string>
+    <string name="dump_confirm_off">Take the remover off</string>
+    <string name="dump_confirm_steps_again">See the steps again</string>
+
+    <!-- The emptying guide, one step per screen. -->
+    <string name="guide_step">Step %1$d of %2$d</string>
+    <string name="dump_guide_title">Empty the litter</string>
+    <string name="dump_guide_bag">Put in a new bag</string>
+    <string name="dump_guide_bag_text">All the litter in the drum will fall into the waste bin. Start with an empty bag.</string>
+    <string name="dump_guide_bag_button">The bag is in place</string>
+    <string name="dump_guide_remover">Clip on the magnetic remover</string>
+    <string name="dump_guide_remover_click_text">Line it up with the sifter in the drum and press until it clicks.</string>
+    <string name="dump_guide_remover_hold_text">Line it up with the sifter in the drum and press until it holds.</string>
+    <string name="dump_guide_remover_click_button">I heard the click</string>
+    <string name="dump_guide_remover_hold_button">It holds</string>
+    <string name="dump_guide_ready">Ready to empty</string>
+    <string name="dump_guide_ready_text">All the litter in the drum will be thrown away. This cannot be undone. Keep pets away from the box.</string>
+    <string name="dump_guide_ready_button">Dump the litter</string>
+    <string name="dump_guide_emptying">Emptying</string>
+    <string name="dump_guide_paused">Emptying is paused</string>
+    <string name="dump_guide_paused_text">The drum has stopped on its way. It goes on when you resume.</string>
+    <string name="dump_guide_emptying_falls">The drum turns and its litter falls into the waste bin.</string>
+    <string name="dump_guide_emptying_text">You can leave this page: the guide will be where you left it.</string>
+    <string name="dump_guide_leave">Leave for now</string>
+    <string name="dump_guide_take_off">Take the remover off</string>
+    <string name="dump_guide_again">Start emptying again</string>
+
+    <!-- The "Add litter" guide. -->
+    <string name="add_litter_title">Add litter</string>
+    <string name="add_litter_enter">Put the box in maintenance</string>
+    <string name="add_litter_enter_text">The drum stays still while your hands are near it. The box is out of service until the third step.</string>
+    <string name="add_litter_enter_unconfirmed">The box did not confirm. Check that it is on and connected, and keep your hands away from the drum until it does.</string>
+    <string name="add_litter_pour">Pour the litter</string>
+    <string name="add_litter_pour_text">Pour it in slowly, and stop below the MAX line.</string>
+    <string name="add_litter_pour_button">The litter is in</string>
+    <string name="add_litter_exit">End the maintenance</string>
+    <string name="add_litter_exit_text">The box works again once the drum is back in its place.</string>
+    <string name="add_litter_level">Level the litter</string>
+    <string name="add_litter_level_text">The drum turns to spread the litter evenly.</string>
+    <string name="add_litter_level_again">The leveling did not finish. Start it again.</string>
+    <string name="add_litter_all_done">All done</string>
+    <string name="add_litter_all_done_text">The box is back in service.</string>
+    <string name="guide_item_done">Done</string>
+    <string name="guide_item_current">To do now</string>
+    <string name="guide_item_later">Later</string>
+</resources>

@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import org.petkitlocal.core.domain.Outcome
+import org.petkitlocal.core.domain.litter.ObserveMaintenanceUseCase
 import org.petkitlocal.core.domain.repository.DeviceRepository
 import org.petkitlocal.core.domain.repository.PetRepository
 import org.petkitlocal.core.domain.repository.TimelineRepository
@@ -25,14 +26,16 @@ class ObserveHomeUseCase @Inject constructor(
     private val devices: DeviceRepository,
     private val pets: PetRepository,
     private val timeline: TimelineRepository,
+    private val maintenance: ObserveMaintenanceUseCase,
     private val clock: Clock,
 ) {
     operator fun invoke(day: LocalDate): Flow<HomeOverview> = combine(
         devices.observeDevices(),
         pets.observePets(),
         timeline.observeDay(day),
-    ) { devices, pets, items ->
-        HomeRules.overview(devices, pets, items, clock.zone)
+        maintenance(devices.observeDevices()),
+    ) { devices, pets, items, maintenance ->
+        HomeRules.overview(devices, pets, items, clock.zone, maintenance)
     }
 }
 

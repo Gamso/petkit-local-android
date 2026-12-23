@@ -1,11 +1,18 @@
 package org.petkitlocal.feature.device.litter
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.litter.LitterBoxPage
 import org.petkitlocal.core.domain.litter.LitterRules
+import org.petkitlocal.core.domain.litter.LitterWork
+import org.petkitlocal.core.domain.litter.Maintenance
+import org.petkitlocal.core.domain.litter.MaintenanceRules
+import org.petkitlocal.core.domain.litter.MaintenanceStage
 import org.petkitlocal.core.domain.model.AccessoryRef
+import org.petkitlocal.core.domain.model.CyclePhase
+import org.petkitlocal.core.domain.model.CycleResult
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceAction
 import org.petkitlocal.core.domain.model.DeviceFamily
@@ -13,10 +20,16 @@ import org.petkitlocal.core.domain.model.DeviceTransport
 import org.petkitlocal.core.domain.model.Entity
 import org.petkitlocal.core.domain.model.EntityComponent
 import org.petkitlocal.core.domain.model.EntityValue
+import org.petkitlocal.core.domain.model.LitterCycle
+import org.petkitlocal.core.domain.model.LitterCycleEnd
+import org.petkitlocal.core.domain.model.LitterMode
+import org.petkitlocal.core.domain.model.PauseReason
 import org.petkitlocal.core.domain.model.TimelineCategory
 import org.petkitlocal.core.domain.model.TimelineItem
 import org.petkitlocal.core.domain.model.TimelineStep
 import org.petkitlocal.core.domain.repository.CommandDelivery
+import org.petkitlocal.core.domain.repository.DumpRun
+import org.petkitlocal.core.domain.repository.LitterCare
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.Household.at
 import org.petkitlocal.core.testing.Household.binary
@@ -33,6 +46,9 @@ import org.petkitlocal.feature.device.common.CommandSubject
  * also with the Pura Air (K3) the mock links to it.
  */
 object LitterFixtures {
+    // First: the devices below are built from it.
+    private val NOW: Instant = Household.clock.instant()
+
     val actionsT4 = listOf(
         DeviceAction("cleaning_start", "Start Cleaning", false),
         DeviceAction("maintenance_stop", "Exit Maintenance", false),
@@ -61,6 +77,73 @@ object LitterFixtures {
         switch("auto_work", "Auto Clean", true),
         switch("child_lock", "Child Lock", false),
         actions = actionsT4,
+    )
+
+    /** The Pura Max emptying its drum: a minute and twelve seconds in, the last one having taken 5 min 37. */
+    val dumping = pura.running(LitterMode.DUMPING).let {
+        it.copy(cycle = it.cycle?.copy(startedAt = NOW.minusSeconds(72), typicalDuration = Duration.ofSeconds(337)))
+    }
+
+    /** The same, stopped by a pet. */
+    val paused = dumping.copy(
+        cycle = dumping.cycle?.copy(phase = CyclePhase.Paused, pauseReason = PauseReason.PetApproaching),
+    )
+
+    /** Just emptied, in 5 min 37. */
+    val emptied = pura.copy(
+        lastCycle = LitterCycleEnd(
+            LitterMode.DUMPING,
+            CycleResult.Completed,
+            NOW.minusSeconds(337),
+            NOW,
+            Duration.ofSeconds(337),
+        ),
+    )
+
+    /** Its bin filled up by the litter it threw away. */
+    val binFull = emptied.copy(
+        entities = emptied.entities.map {
+            if (it.key == "waste_bin") it.copy(value = EntityValue.Bool(true)) else it
+        },
+    )
+
+    /** In maintenance for 25 minutes. */
+    val inMaintenance = pura.running(LitterMode.MAINTENANCE).let {
+        it.copy(cycle = it.cycle?.copy(startedAt = NOW.minusSeconds(25 * 60)))
+    }
+
+    private fun Device.running(mode: String) = copy(
+        cycle = LitterCycle(mode),
+        entities = entities.map {
+            if (it.key ==
+                "device_status"
+            ) {
+                it.copy(value = EntityValue.Number(1.0), display = mode)
+            } else {
+                it
+            }
+        },
+    )
+
+    /** What the page and the guides follow of [device], with the phone's memory of an emptying. */
+    fun work(device: Device, dump: DumpRun? = null, maintenance: MaintenanceStage? = null): LitterWork = LitterWork.of(
+        device,
+        LitterCare(dump = dump),
+        MaintenanceRules.reported(device)?.let { it.copy(stage = maintenance ?: it.stage) }
+            ?: maintenance?.let { Maintenance(it) },
+        NOW,
+    )
+
+    /** An emptying asked [ago] seconds ago. */
+    fun asked(ago: Long = 5) = DumpRun(NOW.minusSeconds(ago))
+
+    /** The page of [work]'s device, with what it is at. */
+    fun working(work: LitterWork) = LitterUiState(
+        page = page(work.device),
+        loaded = true,
+        zone = Household.zone,
+        today = Household.today,
+        work = work,
     )
 
     /** A T6 in trouble: bin full, spray missing, litter low, its error showing. */

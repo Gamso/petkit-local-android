@@ -23,7 +23,6 @@ import org.petkitlocal.core.domain.device.ObserveDeviceSettingsUseCase
 import org.petkitlocal.core.domain.device.ObserveDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
 import org.petkitlocal.core.domain.device.RefreshDeviceTimezoneUseCase
-import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetDeviceTimezoneUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.device.SettingCategory
@@ -37,6 +36,7 @@ import org.petkitlocal.core.testing.FakeDeviceTimezoneRepository
 import org.petkitlocal.core.testing.FakeLiveUpdatesRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
+import org.petkitlocal.core.testing.runDeviceAction
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
 import org.petkitlocal.feature.device.DeviceFixtures
 import org.petkitlocal.feature.device.R
@@ -61,7 +61,7 @@ class DeviceSettingsViewModelTest {
             SavedStateHandle(mapOf(DEVICE_ID_KEY to deviceId)),
             ObserveDeviceSettingsUseCase(devices),
             ObserveLiveUpdatesUseCase(FakeLiveUpdatesRepository()),
-            RunDeviceActionUseCase(commands),
+            runDeviceAction(commands),
             SetEntityValueUseCase(commands),
             ObserveDeviceTimezoneUseCase(timezones),
             RefreshDeviceTimezoneUseCase(timezones),

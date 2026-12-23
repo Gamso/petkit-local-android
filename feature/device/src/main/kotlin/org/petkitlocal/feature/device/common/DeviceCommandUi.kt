@@ -52,6 +52,8 @@ private val ACTION_ICONS: Map<String, ImageVector> = mapOf(
     // A Bluetooth fountain's filter reset (`w5_*`, `ctw3_*`), a reset like the others.
     "w5_reset_filter" to PkIcons.Refresh,
     "ctw3_reset_filter" to PkIcons.Refresh,
+    // The litter box page's own entry of the sheet (LitterScreen).
+    "litter:add" to PkIcons.Add,
     // The feeder page's own entries of the sheet (FeederScreen).
     "feeder:plan" to PkIcons.Calendar,
     "feeder:later" to PkIcons.Clock,
@@ -64,7 +66,7 @@ private val ACTION_ICON_PREFIXES: List<Pair<String, ImageVector>> = listOf(
     "fountain_" to PkIcons.WaterDrop,
     "power_" to PkIcons.Power,
     "reset" to PkIcons.Refresh,
-    "maintenance_" to PkIcons.Settings,
+    "maintenance_" to PkIcons.Build,
 )
 
 /**

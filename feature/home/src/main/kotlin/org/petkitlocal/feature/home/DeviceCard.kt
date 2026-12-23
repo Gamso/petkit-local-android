@@ -48,11 +48,13 @@ import org.petkitlocal.core.designsystem.photo.DevicePhoto
 import org.petkitlocal.core.designsystem.photo.PkDevicePhoto
 import org.petkitlocal.core.designsystem.theme.PkColors
 import org.petkitlocal.core.designsystem.theme.PkTheme
+import org.petkitlocal.core.domain.home.BusyActivity
 import org.petkitlocal.core.domain.home.DayEvent
 import org.petkitlocal.core.domain.home.DayEventType
 import org.petkitlocal.core.domain.home.DeviceOverview
 import org.petkitlocal.core.domain.home.DeviceStatus
 import org.petkitlocal.core.domain.home.Headline
+import org.petkitlocal.core.domain.model.LitterMode
 import org.petkitlocal.core.ui.rememberServerLabels
 
 /**
@@ -299,14 +301,22 @@ private fun barColor(event: DayEvent, petColors: Map<Long, Int>, colors: PkColor
     }
 }
 
+private val MAINTENANCE = DeviceStatus.Busy(BusyActivity.Working(LitterMode.MAINTENANCE))
+
 /** The band at the bottom of a card: a word for the state, never its colour alone. */
 @Composable
 internal fun StatusBand(status: DeviceStatus, modifier: Modifier = Modifier) {
     val colors = PkTheme.colors
     val (background, content) = when (status) {
         DeviceStatus.Idle -> colors.accentContainer to colors.onAccentContainer
+
+        // Out of service until someone ends it: not one more thing the device is busy with.
+        MAINTENANCE -> colors.warningContainer to colors.onWarningContainer
+
         is DeviceStatus.Busy -> colors.surfaceMuted to colors.onSurface
+
         DeviceStatus.Offline -> colors.surfaceMuted to colors.onSurfaceMuted
+
         is DeviceStatus.Error -> colors.warningContainer to colors.onWarningContainer
     }
     Row(

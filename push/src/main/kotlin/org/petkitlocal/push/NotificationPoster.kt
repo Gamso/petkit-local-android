@@ -52,19 +52,19 @@ class NotificationPoster(private val context: Context, private val zone: () -> Z
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentIntent(open(NotificationTarget.Home, ONGOING_ID))
+            .setContentIntent(context.openApp(NotificationTarget.Home, ONGOING_ID))
             .build()
     }
 
     override fun connection(status: NotificationConnection) {
-        if (status is NotificationConnection.Ended || !allowed()) return
-        @Suppress("MissingPermission") // Checked by allowed().
+        if (status is NotificationConnection.Ended || !context.notificationsAllowed()) return
+        @Suppress("MissingPermission") // Checked by notificationsAllowed().
         manager.notify(ONGOING_ID, ongoing(status))
     }
 
     override fun show(notification: ServerNotification, subject: NotificationSubject, silent: Boolean) {
-        if (!allowed()) return
-        @Suppress("MissingPermission") // Checked by allowed().
+        if (!context.notificationsAllowed()) return
+        @Suppress("MissingPermission") // Checked by notificationsAllowed().
         manager.notify(TAG, androidId(notification.id), build(notification, subject, silent))
     }
 
@@ -81,30 +81,9 @@ class NotificationPoster(private val context: Context, private val zone: () -> Z
             .setShowWhen(true)
             .setSilent(silent)
             .setAutoCancel(true)
-            .setContentIntent(open(target, androidId(notification.id)))
+            .setContentIntent(context.openApp(target, androidId(notification.id)))
             .build()
     }
-
-    /** Opens the app at [target]: its own launcher activity, named explicitly. */
-    private fun open(target: NotificationTarget, requestCode: Int): PendingIntent {
-        val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
-            .setPackage(context.packageName)
-            .setData(NotificationLinks.uri(target).toUri())
-            .addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
-            )
-        return PendingIntent.getActivity(
-            context,
-            requestCode,
-            intent,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-    }
-
-    /** Android 13+ needs the permission to post; before, the user can only block the app's notifications. */
-    private fun allowed(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
 
     companion object {
         /** The ongoing notification's id, which `startForeground` takes too. */
@@ -117,3 +96,24 @@ class NotificationPoster(private val context: Context, private val zone: () -> Z
         fun androidId(id: Long): Int = (id and Int.MAX_VALUE.toLong()).toInt()
     }
 }
+
+/** Opens the app at [target]: its own launcher activity, named explicitly. */
+internal fun Context.openApp(target: NotificationTarget, requestCode: Int): PendingIntent {
+    val intent = (packageManager.getLaunchIntentForPackage(packageName) ?: Intent())
+        .setPackage(packageName)
+        .setData(NotificationLinks.uri(target).toUri())
+        .addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
+        )
+    return PendingIntent.getActivity(
+        this,
+        requestCode,
+        intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+}
+
+/** Android 13+ needs the permission to post; before, the user can only block the app's notifications. */
+internal fun Context.notificationsAllowed(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+    ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+    PackageManager.PERMISSION_GRANTED

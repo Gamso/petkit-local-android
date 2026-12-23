@@ -2,6 +2,10 @@ package io.github.gamso.petkitlocal.mock
 
 import io.github.gamso.petkitlocal.mock.http.checkSessions
 import io.github.gamso.petkitlocal.mock.seed.Seed
+import io.github.gamso.petkitlocal.mock.state.AppSession
+import io.github.gamso.petkitlocal.mock.state.TALK_AVAILABLE
+import io.github.gamso.petkitlocal.mock.state.TalkHub
+import io.github.gamso.petkitlocal.mock.state.Talker
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.header
@@ -17,6 +21,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -100,6 +105,17 @@ class TalkTest {
                 assertEquals("stopped", nextJson().type)
             }
         }
+
+    @Test
+    fun `a talk told to close no longer holds its device`() {
+        val session = AppSession(id = "s", tokenHash = "h", name = "phone", created = 0.0, lastUsed = 0.0)
+        val hub = TalkHub()
+        assertNull(hub.open(Talker(session, Seed.T5), TALK_AVAILABLE))
+        assertEquals("busy", hub.open(Talker(session, Seed.T5), TALK_AVAILABLE)?.code)
+        hub.end(Talker.CLOSE_GOING_AWAY, "closed")
+        // Its socket has not finished closing, so the first talk is not removed yet.
+        assertNull(hub.open(Talker(session, Seed.T5), TALK_AVAILABLE))
+    }
 
     @Test
     fun `a frame over 64 KiB closes with 1009`() =

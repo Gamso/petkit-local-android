@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -21,24 +22,32 @@ import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.activity.ActivityAvatar
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
-import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
 import org.petkitlocal.core.domain.devicepage.RefreshEarlierDaysUseCase
 import org.petkitlocal.core.domain.home.TodayUseCase
+import org.petkitlocal.core.domain.litter.DumpOutcome
+import org.petkitlocal.core.domain.litter.DumpStage
+import org.petkitlocal.core.domain.litter.MaintenanceRequests
+import org.petkitlocal.core.domain.litter.MaintenanceRules
+import org.petkitlocal.core.domain.litter.MaintenanceStage
 import org.petkitlocal.core.domain.litter.ObserveLitterBoxUseCase
 import org.petkitlocal.core.domain.model.EntityValue
 import org.petkitlocal.core.domain.model.TimelineCategory
 import org.petkitlocal.core.domain.repository.CommandDelivery
+import org.petkitlocal.core.domain.repository.LitterCare
 import org.petkitlocal.core.domain.repository.LiveUpdatesStatus
 import org.petkitlocal.core.testing.FakeDeviceCommandRepository
 import org.petkitlocal.core.testing.FakeDeviceRepository
+import org.petkitlocal.core.testing.FakeLitterCareRepository
 import org.petkitlocal.core.testing.FakeLiveUpdatesRepository
 import org.petkitlocal.core.testing.FakePetRepository
 import org.petkitlocal.core.testing.FakeTimelineRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
+import org.petkitlocal.core.testing.litterWorkUseCases
+import org.petkitlocal.core.testing.runDeviceAction
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
 import org.petkitlocal.feature.device.common.CommandResult
 
@@ -54,13 +63,17 @@ class LitterViewModelTest {
     private val live = FakeLiveUpdatesRepository()
     private val commands = FakeDeviceCommandRepository().apply { result = Outcome.Success(CommandDelivery.Queued) }
 
+    private val care = FakeLitterCareRepository()
+    private val requests = MaintenanceRequests(Household.clock)
+
     private fun viewModel() = LitterViewModel(
         SavedStateHandle(mapOf(DEVICE_ID_KEY to 1002L)),
         ObserveLitterBoxUseCase(devices, pets, timeline, Household.clock),
+        litterWorkUseCases(devices, care, requests = requests),
         ObserveLiveUpdatesUseCase(live),
         RefreshDevicePageUseCase(devices, pets, timeline),
         RefreshEarlierDaysUseCase(timeline),
-        RunDeviceActionUseCase(commands),
+        runDeviceAction(commands, devices, care, requests = requests),
         SetEntityValueUseCase(commands),
         TodayUseCase(Household.clock),
         Household.clock,
@@ -356,5 +369,48 @@ class LitterViewModelTest {
         collect(viewModel)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.page!!.actions.none { it.key == "k3_light" })
+    }
+
+    @Test
+    fun `entering maintenance changes nothing on screen but a request, until the box says so`() =
+        runTest(main.dispatcher) {
+            val viewModel = viewModel()
+            collect(viewModel)
+            runCurrent()
+            viewModel.onAction(action("maintenance_start"))
+            viewModel.onConfirmAction()
+            runCurrent()
+            assertEquals(MaintenanceStage.EnterAsked, viewModel.uiState.value.work?.maintenance?.stage)
+
+            devices.devices.value = listOf(LitterFixtures.inMaintenance)
+            runCurrent()
+            assertEquals(MaintenanceStage.On, viewModel.uiState.value.work?.maintenance?.stage)
+
+            viewModel.onAction(action("maintenance_stop"))
+            advanceTimeBy(MaintenanceRules.CONFIRM_TIMEOUT.toMillis() + 1)
+            assertEquals(MaintenanceStage.ExitUnconfirmed, viewModel.uiState.value.work?.maintenance?.stage)
+            viewModel.onForgetRequest()
+            runCurrent()
+            assertEquals(MaintenanceStage.On, viewModel.uiState.value.work?.maintenance?.stage)
+        }
+
+    @Test
+    fun `an emptying stays on the page until the remover is said to be off`() = runTest(main.dispatcher) {
+        val viewModel = viewModel()
+        collect(viewModel)
+        runCurrent()
+        viewModel.onAction(action("dump_litter"))
+        viewModel.onConfirmAction()
+        runCurrent()
+        assertEquals(DumpStage.Asked(unconfirmed = false), viewModel.uiState.value.work?.dump)
+
+        devices.devices.value = listOf(LitterFixtures.emptied)
+        runCurrent()
+        assertEquals(DumpOutcome.Emptied, (viewModel.uiState.value.work?.dump as DumpStage.Ended).outcome)
+
+        viewModel.onDumpDone()
+        runCurrent()
+        assertNull(viewModel.uiState.value.work?.dump)
+        assertEquals(LitterCare(dumpStepsKnown = true), care.stored.value[1002L])
     }
 }

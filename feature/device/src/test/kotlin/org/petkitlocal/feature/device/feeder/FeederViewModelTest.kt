@@ -21,7 +21,6 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.device.ObserveLiveUpdatesUseCase
-import org.petkitlocal.core.domain.device.RunDeviceActionUseCase
 import org.petkitlocal.core.domain.device.SetEntityValueUseCase
 import org.petkitlocal.core.domain.devicepage.DevicePart
 import org.petkitlocal.core.domain.devicepage.RefreshDevicePageUseCase
@@ -45,6 +44,7 @@ import org.petkitlocal.core.testing.FakePetRepository
 import org.petkitlocal.core.testing.FakeTimelineRepository
 import org.petkitlocal.core.testing.Household
 import org.petkitlocal.core.testing.MainDispatcherExtension
+import org.petkitlocal.core.testing.runDeviceAction
 import org.petkitlocal.feature.device.DEVICE_ID_KEY
 import org.petkitlocal.feature.device.common.CommandResult
 import org.petkitlocal.feature.device.common.CommandSubject
@@ -74,7 +74,7 @@ class FeederViewModelTest {
         ObserveLiveUpdatesUseCase(live),
         RefreshDevicePageUseCase(devices, FakePetRepository(), timeline),
         feeding,
-        RunDeviceActionUseCase(commands),
+        runDeviceAction(commands),
         SetEntityValueUseCase(commands),
         TodayUseCase(Household.clock),
         Household.clock,

@@ -53,6 +53,7 @@ import org.petkitlocal.core.designsystem.component.PkOfflineBanner
 import org.petkitlocal.core.designsystem.icon.PkIcons
 import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.home.HomeOverview
+import org.petkitlocal.core.domain.litter.MaintenanceStage
 import org.petkitlocal.core.ui.rememberNotificationPermissionRequest
 
 /** Where Home leads; the app wires each to a destination. */
@@ -80,6 +81,7 @@ internal fun HomeRoute(navigation: HomeNavigation, viewModel: HomeViewModel = hi
         uiState,
         onRefresh = viewModel::onRefresh,
         navigation = navigation,
+        onExitMaintenance = viewModel::onExitMaintenance,
         notificationBanner = NotificationBannerActions(
             onAllow = viewModel::onAllowNotificationsClick,
             onNotNow = viewModel::onNotificationsNotNow,
@@ -95,6 +97,7 @@ internal fun HomeScreen(
     onRefresh: () -> Unit,
     navigation: HomeNavigation,
     modifier: Modifier = Modifier,
+    onExitMaintenance: (deviceId: Long) -> Unit = {},
     notificationBanner: NotificationBannerActions = NotificationBannerActions(),
 ) {
     val insets = WindowInsets.safeDrawing.asPaddingValues()
@@ -126,12 +129,17 @@ internal fun HomeScreen(
                     NotificationPermissionBanner(notificationBanner.onAllow, notificationBanner.onNotNow)
                 }
             }
-            homeBody(uiState, onRefresh, navigation)
+            homeBody(uiState, onRefresh, navigation, onExitMaintenance)
         }
     }
 }
 
-private fun LazyListScope.homeBody(uiState: HomeUiState, onRefresh: () -> Unit, navigation: HomeNavigation) {
+private fun LazyListScope.homeBody(
+    uiState: HomeUiState,
+    onRefresh: () -> Unit,
+    navigation: HomeNavigation,
+    onExitMaintenance: (deviceId: Long) -> Unit,
+) {
     val overview = uiState.overview
     val error = uiState.refreshError
     when {
@@ -145,6 +153,7 @@ private fun LazyListScope.homeBody(uiState: HomeUiState, onRefresh: () -> Unit, 
 
         else -> {
             if (error != null) item(key = "refresh-error") { RefreshBanner(uiState) }
+            maintenanceCards(uiState, overview, navigation, onExitMaintenance)
             homeContent(overview, navigation)
         }
     }
@@ -156,6 +165,32 @@ private fun RefreshBanner(uiState: HomeUiState) {
         PkOfflineBanner()
     } else {
         PkOfflineBanner(message = stringResource(R.string.home_refresh_failed))
+    }
+}
+
+/** The boxes out of service, before anything else: they stay so until someone ends it. */
+private fun LazyListScope.maintenanceCards(
+    uiState: HomeUiState,
+    overview: HomeOverview,
+    navigation: HomeNavigation,
+    onExit: (deviceId: Long) -> Unit,
+) {
+    overview.devices.forEach { device ->
+        val id = device.device.id
+        val maintenance = device.maintenance?.takeIf { it.isOn || it.stage == MaintenanceStage.Leaving }
+        if (maintenance != null) {
+            item(key = "maintenance-$id") {
+                MaintenanceCard(
+                    overview = device,
+                    maintenance = maintenance,
+                    exit = uiState.maintenanceExits[id],
+                    today = uiState.today,
+                    zone = uiState.zone,
+                    onExit = { onExit(id) },
+                    onClick = { navigation.onDeviceClick(id) },
+                )
+            }
+        }
     }
 }
 
@@ -288,6 +323,10 @@ object HomeTestTags {
     const val NOTIFICATION_NOT_NOW = "home:notification-banner:not-now"
 
     fun device(id: Long): String = "home:device:$id"
+
+    fun maintenance(id: Long): String = "home:maintenance:$id"
+
+    fun exitMaintenance(id: Long): String = "home:maintenance:$id:exit"
 
     fun pet(id: Long): String = "home:pet:$id"
 }

@@ -3,10 +3,14 @@ package io.github.gamso.petkitlocal.mock.http
 import io.github.gamso.petkitlocal.mock.api.ApiException
 import io.github.gamso.petkitlocal.mock.api.PushMessage
 import io.github.gamso.petkitlocal.mock.scenario.Scenario
+import io.github.gamso.petkitlocal.mock.state.CycleResult
+import io.github.gamso.petkitlocal.mock.state.DrumCycle
 import io.github.gamso.petkitlocal.mock.state.FeedSource
 import io.github.gamso.petkitlocal.mock.state.ForcedFailure
 import io.github.gamso.petkitlocal.mock.state.LiveViewer
 import io.github.gamso.petkitlocal.mock.state.MockDevice
+import io.github.gamso.petkitlocal.mock.state.PAUSE_REASONS
+import io.github.gamso.petkitlocal.mock.state.Reason
 import io.github.gamso.petkitlocal.mock.state.Subscriber
 import io.github.gamso.petkitlocal.mock.state.TALK_VALUES
 import io.github.gamso.petkitlocal.mock.state.TalkHub
@@ -15,12 +19,18 @@ import io.github.gamso.petkitlocal.mock.state.Talker
 import io.github.gamso.petkitlocal.mock.state.World
 import io.github.gamso.petkitlocal.mock.state.asStrictInt
 import io.github.gamso.petkitlocal.mock.state.clearError
+import io.github.gamso.petkitlocal.mock.state.enterMaintenance
+import io.github.gamso.petkitlocal.mock.state.finishLitterCycle
+import io.github.gamso.petkitlocal.mock.state.leaveMaintenance
+import io.github.gamso.petkitlocal.mock.state.pauseLitterCycle
 import io.github.gamso.petkitlocal.mock.state.petsSourceDto
 import io.github.gamso.petkitlocal.mock.state.playDrink
 import io.github.gamso.petkitlocal.mock.state.playEating
 import io.github.gamso.petkitlocal.mock.state.playFeed
 import io.github.gamso.petkitlocal.mock.state.playVisit
 import io.github.gamso.petkitlocal.mock.state.raiseError
+import io.github.gamso.petkitlocal.mock.state.resumeLitterCycle
+import io.github.gamso.petkitlocal.mock.state.runLitterCycle
 import io.github.gamso.petkitlocal.mock.tls.MockTls
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -102,6 +112,12 @@ private val CONTROL_ROUTES =
         "POST   /mock/devices/{id}/eat                {pet_id?, duration_sec?}  a pet eating at a camera feeder",
         "POST   /mock/devices/{id}/error              {message?, fault?}  (default \"bin full\")",
         "POST   /mock/devices/{id}/error/clear",
+        "POST   /mock/devices/{id}/cycle              {mode?, duration_sec?, typical_sec?, ago_sec?}  the drum starts (a dump)",
+        "POST   /mock/devices/{id}/cycle/pause        {reason?}  pet_approaching | pet_entered | cover_opened",
+        "POST   /mock/devices/{id}/cycle/resume",
+        "POST   /mock/devices/{id}/cycle/finish       {result?, bin_full?}  completed | canceled | failed | unknown",
+        "PUT    /mock/devices/{id}/maintenance        {on, ago_sec?, resetting_sec?}",
+        "PUT    /mock/devices/{id}/deaf               {deaf}  a litter box that takes its buttons and does nothing",
         "POST   /mock/devices/{id}/offline | /online",
         "POST   /mock/devices/{id}/remove             sends device_removed (reset brings it back)",
         "PUT    /mock/devices/{id}/state              {\"<value_path>\": value, ...}  raw state, any entity",
@@ -178,6 +194,7 @@ fun Route.controlRoutes(
             )
         }
         deviceControl(world)
+        litterControl(world)
         accessoryControl(world)
         sessionControl(world)
         harnessControl(world, scenario)
@@ -243,6 +260,79 @@ private fun errorNotification(
     } else {
         PushMessage(kind = "error", deviceId = device.id, petId = null, code = "errorMsg", faults = listOfNotNull(fault), ts = ts)
     }
+
+private fun World.litterBox(call: ApplicationCall): MockDevice =
+    controlDevice(call).also { if (!it.isLitter) throw ApiException(422, "not_a_litter_box", "only a litter box has a drum") }
+
+private fun JsonObject.seconds(name: String): Double? =
+    double(name)?.also { if (it < 0) throw ApiException(400, "bad_request", "$name must be 0 or more") }
+
+/** A litter box's drum: a cycle step by step, and maintenance, whoever would have asked for them. */
+private fun Route.litterControl(world: World) {
+    route("/devices/{id}") {
+        post("/cycle") {
+            val device = world.litterBox(call)
+            val body = call.optionalBody()
+            val kind =
+                DrumCycle.ofMode(body.str("mode") ?: DrumCycle.DUMPING.mode)
+                    ?: throw ApiException(400, "bad_request", "mode is one of ${DrumCycle.entries.map { it.mode }}")
+            synchronized(world.lock) {
+                if (device.isBusy) throw ApiException(409, "busy", "the box is already doing something")
+                body.int("typical_sec")?.let { device.mechanism.typicalSec[kind.mode] = it }
+                world.runLitterCycle(
+                    device,
+                    kind.eventType,
+                    Reason.MANUAL,
+                    durationSec = body.seconds("duration_sec") ?: world.config.busySec,
+                    agoSec = body.seconds("ago_sec") ?: 0.0,
+                )
+            }
+            call.ok()
+        }
+        post("/cycle/pause") {
+            val device = world.litterBox(call)
+            val reason = call.optionalBody().str("reason")
+            if (reason != null && reason !in PAUSE_REASONS) {
+                throw ApiException(400, "bad_request", "reason is one of $PAUSE_REASONS")
+            }
+            synchronized(world.lock) { world.pauseLitterCycle(device, reason) }
+            call.ok()
+        }
+        post("/cycle/resume") {
+            val device = world.litterBox(call)
+            synchronized(world.lock) { world.resumeLitterCycle(device) }
+            call.ok()
+        }
+        post("/cycle/finish") {
+            val device = world.litterBox(call)
+            val body = call.optionalBody()
+            val result =
+                CycleResult.of(body.str("result") ?: CycleResult.COMPLETED.wire)
+                    ?: throw ApiException(400, "bad_request", "result is one of ${CycleResult.entries.map { it.wire }}")
+            synchronized(world.lock) { world.finishLitterCycle(device, result, body.bool("bin_full") ?: false) }
+            call.ok()
+        }
+        put("/maintenance") {
+            val device = world.litterBox(call)
+            val body = call.jsonBody()
+            val on = body.bool("on") ?: throw ApiException(400, "bad_request", "send {\"on\": true | false}")
+            synchronized(world.lock) {
+                if (on) {
+                    world.enterMaintenance(device, body.seconds("ago_sec") ?: 0.0)
+                } else {
+                    world.leaveMaintenance(device, body.seconds("resetting_sec") ?: world.config.busySec)
+                }
+            }
+            call.ok()
+        }
+        put("/deaf") {
+            val device = world.litterBox(call)
+            val deaf = call.jsonBody().bool("deaf") ?: throw ApiException(400, "bad_request", "send {\"deaf\": true | false}")
+            synchronized(world.lock) { device.mechanism.deaf = deaf }
+            call.ok()
+        }
+    }
+}
 
 /** Triggers on one device: what the scenario engine plays, on demand. */
 private fun Route.deviceControl(world: World) {

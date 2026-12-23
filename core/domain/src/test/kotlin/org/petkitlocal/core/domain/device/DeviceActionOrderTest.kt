@@ -129,4 +129,27 @@ class DeviceActionOrderTest {
         assertEquals(listOf("cleaning_start", "deodorize", "k3_light"), layout.main.map { it.key })
         assertEquals("level_litter", layout.more.first().key)
     }
+
+    @Test
+    fun `leaving maintenance takes the first slot while the box is in it, whoever chose the row`() {
+        val t4 = listOf("cleaning_start", "deodorize", "level_litter", "pause", "maintenance_stop").map { action(it) }
+        assertEquals(
+            listOf("maintenance_stop", "cleaning_start", "deodorize") to listOf("level_litter", "pause"),
+            DeviceActionOrder.layout(t4, first = "maintenance_stop").keys(),
+        )
+        assertEquals(
+            listOf("maintenance_stop", "pause", "deodorize") to listOf("cleaning_start", "level_litter"),
+            DeviceActionOrder.layout(t4, listOf("pause", "deodorize"), first = "maintenance_stop").keys(),
+        )
+        // Already pinned: it moves first, and is there once.
+        assertEquals(
+            listOf("maintenance_stop", "pause") to listOf("cleaning_start", "deodorize", "level_litter"),
+            DeviceActionOrder.layout(t4, listOf("pause", "maintenance_stop"), first = "maintenance_stop").keys(),
+        )
+        // A box without the button keeps its row.
+        assertEquals(
+            DeviceActionOrder.layout(t4.dropLast(1)).keys(),
+            DeviceActionOrder.layout(t4.dropLast(1), first = "maintenance_stop").keys(),
+        )
+    }
 }

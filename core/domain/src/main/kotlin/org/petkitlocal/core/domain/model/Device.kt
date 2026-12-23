@@ -51,6 +51,13 @@ data class Device(
      * its recognition settings.
      */
     val supportsAi: Boolean = false,
+    /**
+     * What a litter box is doing now; null when idle, for any other device, and from a server
+     * that does not say (then `device_status` alone names the mode).
+     */
+    val cycle: LitterCycle? = null,
+    /** How a litter box's last cycle ended, maintenance included; null when none is known. */
+    val lastCycle: LitterCycleEnd? = null,
 ) {
     fun entity(key: String): Entity? = entities.firstOrNull { it.key == key }
 
