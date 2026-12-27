@@ -36,12 +36,17 @@ abstract class DeviceDao {
      * Makes the cache the server's list: [devices] are written (a device the server no longer
      * lists is removed, with its entities and actions), and each device in [details] gets its
      * entities and actions replaced. A device missing from [details] keeps its last known ones.
+     * Those in [keep] are left as the cache has them, there or not.
      */
     @Transaction
-    open suspend fun replaceAll(devices: List<DeviceRow>, details: Map<Long, DeviceDetailRows>) {
-        deleteDevicesNotIn(devices.map { it.id })
-        upsertDevices(devices)
-        details.forEach { (deviceId, detail) ->
+    open suspend fun replaceAll(
+        devices: List<DeviceRow>,
+        details: Map<Long, DeviceDetailRows>,
+        keep: Set<Long> = emptySet(),
+    ) {
+        deleteDevicesNotIn(devices.map { it.id } + keep)
+        upsertDevices(devices.filter { it.id !in keep })
+        (details - keep).forEach { (deviceId, detail) ->
             deleteEntities(deviceId)
             insertEntities(detail.entities)
             deleteActions(deviceId)

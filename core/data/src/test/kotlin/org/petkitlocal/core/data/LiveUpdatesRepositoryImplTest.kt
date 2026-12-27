@@ -7,7 +7,9 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,7 @@ import org.petkitlocal.core.domain.model.PauseReason
 import org.petkitlocal.core.domain.repository.LiveUpdatesStatus
 import org.petkitlocal.core.network.LiveUpdate
 import org.petkitlocal.core.network.LiveUpdatesSocket
+import org.petkitlocal.core.network.PetkitApi
 import org.petkitlocal.core.network.dto.DeviceDetailDto
 import org.petkitlocal.core.network.dto.DeviceSummaryDto
 import org.petkitlocal.core.network.dto.EntityChangeDto
@@ -73,7 +76,8 @@ class LiveUpdatesRepositoryImplTest {
     // No jitter: a wait is exactly the exponential ceiling, 1 s, 2 s, 4 s...
     private val backoff = LiveUpdatesBackoff(base = 1.seconds, cap = 30.seconds, random = NoJitter)
 
-    private val devices by lazy { DeviceRepositoryImpl(server.api, server.db.deviceDao()) }
+    private val writes = DeviceCacheWrites()
+    private val devices by lazy { DeviceRepositoryImpl(server.api, server.db.deviceDao(), writes) }
     private val timeline by lazy { TimelineRepositoryImpl(server.api, server.db.timelineDao(), clock) { server.base } }
 
     private fun TestScope.repository() = LiveUpdatesRepositoryImpl(
@@ -81,6 +85,7 @@ class LiveUpdatesRepositoryImplTest {
         auth = auth,
         api = server.api,
         devices = server.db.deviceDao(),
+        writes = writes,
         timeline = server.db.timelineDao(),
         pets = server.db.petDao(),
         clock = clock,
@@ -133,6 +138,64 @@ class LiveUpdatesRepositoryImplTest {
             }
             assertEquals(listOf("cleaning_start"), cached[1].actions.map { it.key })
             assertEquals("SN-7", cached[1].serial)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refresh that began before a live update does not undo it`() = runTest {
+        val repository = repository()
+        val slow = SlowReads(server.api)
+        val reads = DeviceRepositoryImpl(slow, server.db.deviceDao(), writes)
+        server.on("devices", """{"devices":[${detailJson(1)},${detailJson(2)},${detailJson(3)}]}""")
+        listOf(1L, 2L, 3L, 4L).forEach { server.on("devices/$it", """{"device":${detailJson(it)}}""") }
+
+        repository.status.test(timeout = ROOM_TIMEOUT) {
+            skipItems(1)
+            socket.send(hello(detail(1), detail(2), detail(3)))
+            skipItems(1)
+
+            // Read from the server, and not written yet when the socket says otherwise.
+            val refresh = async { reads.refresh() }
+            slow.read.await()
+            socket.send(UpdateMessageDto.Device(summary(1, online = false)))
+            socket.send(UpdateMessageDto.DeviceRemoved(2))
+            socket.send(UpdateMessageDto.Device(summary(4)))
+            socket.awaitDelivered()
+            slow.release.complete(Unit)
+            assertEquals(Outcome.Success(Unit), refresh.await())
+
+            val cached = devices.observeDevices().first()
+            assertEquals(listOf(1L to false, 3L to true, 4L to true), cached.map { it.id to it.online })
+            // The device nothing was said of takes what was read.
+            assertEquals(listOf("cleaning_start"), cached[1].actions.map { it.key })
+
+            // The next refresh, begun after, is the newer one.
+            assertEquals(Outcome.Success(Unit), devices.refresh())
+            val next = devices.observeDevices().first()
+            assertEquals(listOf(1L to true, 2L to true, 3L to true), next.map { it.id to it.online })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a refresh that began before a hello writes nothing`() = runTest {
+        val repository = repository()
+        val slow = SlowReads(server.api)
+        val reads = DeviceRepositoryImpl(slow, server.db.deviceDao(), writes)
+        server.on("devices", """{"devices":[${detailJson(1)}]}""")
+        server.on("devices/1", """{"device":${detailJson(1)}}""")
+
+        repository.status.test(timeout = ROOM_TIMEOUT) {
+            skipItems(1)
+            val refresh = async { reads.refresh() }
+            slow.read.await()
+            socket.send(hello(detail(2)))
+            socket.awaitDelivered()
+            slow.release.complete(Unit)
+
+            assertEquals(Outcome.Success(Unit), refresh.await())
+            assertEquals(listOf(2L), devices.observeDevices().first().map { it.id })
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -314,6 +377,17 @@ class LiveUpdatesRepositoryImplTest {
         override fun nextBits(bitCount: Int): Int = Int.MAX_VALUE ushr (Int.SIZE_BITS - bitCount)
 
         override fun nextDouble(): Double = 1.0
+    }
+
+    /** Answers the list as the server gave it, once [release]d; [read] says it was given. */
+    private class SlowReads(private val api: PetkitApi) : PetkitApi by api {
+        val read = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        override suspend fun listDevices() = api.listDevices().also {
+            read.complete(Unit)
+            release.await()
+        }
     }
 
     /** Each `updates()` is a new socket, fed by [send] and ended by [close]. */

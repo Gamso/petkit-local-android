@@ -18,15 +18,20 @@ import org.petkitlocal.core.network.error.apiCall
 
 /**
  * Devices from Room; [refresh] reads `GET /devices`, then every device's detail at once (a few at
- * a time), and writes the lot in one transaction, so a screen never sees half a refresh.
+ * a time), and writes the lot in one transaction, so a screen never sees half a refresh. What the
+ * live updates wrote while it was reading is newer, and stays ([DeviceCacheWrites]).
  */
-class DeviceRepositoryImpl @Inject constructor(private val api: PetkitApi, private val dao: DeviceDao) :
-    DeviceRepository {
+class DeviceRepositoryImpl @Inject constructor(
+    private val api: PetkitApi,
+    private val dao: DeviceDao,
+    private val writes: DeviceCacheWrites,
+) : DeviceRepository {
     override fun observeDevices(): Flow<List<Device>> = dao.observeDevices().map { rows -> rows.map { it.toDomain() } }
 
     override fun observeDevice(id: Long): Flow<Device?> = dao.observeDevice(id).map { it?.toDomain() }
 
     override suspend fun refresh(): Outcome<Unit> {
+        val mark = writes.mark()
         val list = when (val result = apiCall { api.listDevices() }) {
             is Outcome.Failure -> return result
             is Outcome.Success -> result.value.devices
@@ -37,7 +42,9 @@ class DeviceRepositoryImpl @Inject constructor(private val api: PetkitApi, priva
             val serial = details[summary.id]?.serial ?: dao.getDevice(summary.id)?.serial
             summary.toRow(position = index, serial = serial)
         }
-        dao.replaceAll(rows, details.mapValues { (_, detail) -> detail.toDetailRows() })
+        writes.read(mark) { newer ->
+            dao.replaceAll(rows, details.mapValues { (_, detail) -> detail.toDetailRows() }, keep = newer)
+        }
         return Outcome.Success(Unit)
     }
 
