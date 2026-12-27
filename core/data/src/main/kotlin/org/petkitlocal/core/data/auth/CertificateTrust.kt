@@ -43,7 +43,9 @@ import org.petkitlocal.core.network.tls.toProblem
  * - Whenever it changes, [ServerTrust.reset] drops every connection and TLS session made under
  *   the old one, so the next request is checked against the new one.
  * - A pinned certificate refused for another one ([Refusal.Changed]) is kept in
- *   [changedCertificate] for the app to ask the owner about, wherever the request came from.
+ *   [changedCertificate] for the app to ask the owner about, wherever the request came from. A
+ *   handshake begun under a pin since replaced may be refused after the owner answered: that
+ *   says nothing of the pin there is now, and asks nothing.
  */
 @Singleton
 class CertificateTrust @Inject constructor(
@@ -55,6 +57,9 @@ class CertificateTrust @Inject constructor(
     CertificatePinStore,
     ServerScopedCache {
     private class Pinned(val serverBaseUrl: String, val pin: CertificatePin)
+
+    /** Held while the pin and the question it raises change, so one is never read without the other. */
+    private val lock = Any()
 
     @Volatile private var pinned: Pinned? = null
 
@@ -94,7 +99,10 @@ class CertificateTrust @Inject constructor(
     override fun onRefused(refusal: CertificateRefusedException) {
         if (refusal.refusal != Refusal.Changed) return
         val change = refusal.toProblem() as? CertificateProblem.Changed ?: return
-        if (change.presented.sha256 != dismissed) changed.value = change
+        synchronized(lock) {
+            if (refusal.pinned != pinned?.pin?.certificate) return
+            if (change.presented.sha256 != dismissed) changed.value = change
+        }
     }
 
     // --- ServerTrustRepository --------------------------------------------------------------------
@@ -141,9 +149,11 @@ class CertificateTrust @Inject constructor(
     }
 
     private suspend fun replace(value: Pinned?) {
-        pinned = value
-        dismissed = null
-        changed.value = null
+        synchronized(lock) {
+            pinned = value
+            dismissed = null
+            changed.value = null
+        }
         // Closing pooled connections writes to their sockets: never on the main thread.
         withContext(Dispatchers.IO) { serverTrust.get().reset() }
     }

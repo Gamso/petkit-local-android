@@ -121,6 +121,8 @@ in CI fails the build if a feature imports a data-layer package.
   - REST refreshes write to Room.
   - WebSocket messages patch Room (`hello` replaces, `state` patches entity values, `timeline` upserts by id with
     `replaces`, `pet` upserts a pet in its place, `pet_removed` drops it).
+  - A devices refresh takes several requests: what the socket wrote of a device meanwhile is newer,
+    and is not overwritten (`DeviceCacheWrites`).
   - ViewModels only observe Room flows, so UI is the same online and offline.
 - **Writes**: always server-first; the cache updates when the WebSocket (or a refetch) confirms.
   No optimistic UI for device commands: a litter box that did not start must not look like it did.

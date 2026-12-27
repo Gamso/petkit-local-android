@@ -52,6 +52,7 @@ class LiveUpdatesRepositoryImpl @Inject constructor(
     private val auth: AuthRepository,
     private val api: PetkitApi,
     private val devices: DeviceDao,
+    private val writes: DeviceCacheWrites,
     private val timeline: TimelineDao,
     private val pets: PetDao,
     private val clock: Clock,
@@ -107,23 +108,31 @@ class LiveUpdatesRepositoryImpl @Inject constructor(
 
     private suspend fun apply(message: UpdateMessageDto) {
         when (message) {
-            is UpdateMessageDto.Hello -> devices.replaceAll(
-                message.devices.mapIndexed { index, device -> device.toRow(index) },
-                message.devices.associate { it.id to it.toDetailRows() },
-            )
+            is UpdateMessageDto.Hello -> writes.liveAll {
+                devices.replaceAll(
+                    message.devices.mapIndexed { index, device -> device.toRow(index) },
+                    message.devices.associate { it.id to it.toDetailRows() },
+                )
+            }
 
-            is UpdateMessageDto.State -> devices.patchEntityValues(
-                message.deviceId,
-                message.entities.map { EntityValuePatch(it.key, it.value.toJsonText(), it.display) },
-            )
+            is UpdateMessageDto.State -> writes.live(message.deviceId) {
+                devices.patchEntityValues(
+                    message.deviceId,
+                    message.entities.map { EntityValuePatch(it.key, it.value.toJsonText(), it.display) },
+                )
+            }
 
             is UpdateMessageDto.Device -> {
                 val isNew = devices.getDevice(message.device.id) == null
-                devices.upsertSummary(message.device.toRow(position = 0, serial = null))
+                writes.live(message.device.id) {
+                    devices.upsertSummary(message.device.toRow(position = 0, serial = null))
+                }
                 if (isNew) fetchDetail(message.device.id)
             }
 
-            is UpdateMessageDto.DeviceRemoved -> devices.deleteDevice(message.deviceId)
+            is UpdateMessageDto.DeviceRemoved -> writes.live(message.deviceId) {
+                devices.deleteDevice(message.deviceId)
+            }
 
             is UpdateMessageDto.Timeline -> {
                 val item = message.item
@@ -143,7 +152,7 @@ class LiveUpdatesRepositoryImpl @Inject constructor(
     /** A device that just appeared: its entities and actions are not in the message. */
     private suspend fun fetchDetail(id: Long) {
         val detail = (apiCall { api.getDevice(id) } as? Outcome.Success)?.value?.device ?: return
-        devices.replaceDetail(id, detail.serial, detail.toDetailRows())
+        writes.live(id) { devices.replaceDetail(id, detail.serial, detail.toDetailRows()) }
     }
 
     private companion object {
