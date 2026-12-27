@@ -542,6 +542,9 @@ class AuthRepositoryImplTest {
             assertTrue(harness.certificates.trustChange(change))
             assertEquals(fingerprint(certificate("renewed")), fingerprint(harness.certificates.pinned()?.certificate))
             assertEquals(pin.port, harness.certificates.pinned()?.port)
+
+            refuse("renewed") // a handshake begun under the first pin, refused after the answer
+            assertNull(harness.certificates.changedCertificate.value)
         }
     }
 
