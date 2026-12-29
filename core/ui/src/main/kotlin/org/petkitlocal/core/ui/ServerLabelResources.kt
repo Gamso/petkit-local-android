@@ -388,7 +388,11 @@ internal val StepOperationLabels: Map<String, StepOperation> = mapOf(
         StepOperation(R.string.server_step_litter_correction, R.string.server_step_litter_correction_done),
     "litter calibration" to
         StepOperation(R.string.server_step_litter_calibration, R.string.server_step_litter_calibration_done),
-    "feeding" to StepOperation(R.string.server_step_feeding, R.string.server_step_feeding_done),
+    "feeding" to StepOperation(
+        R.string.server_step_feeding,
+        R.string.server_step_feeding_done,
+        R.string.server_step_feeding_partial,
+    ),
     "eating" to StepOperation(R.string.server_step_eating, R.string.server_step_eating_done),
     "drinking" to StepOperation(R.string.server_step_drinking, R.string.server_step_drinking_done),
     "changing the water" to StepOperation(R.string.server_step_water_change, R.string.server_step_water_change_done),
@@ -411,6 +415,8 @@ internal val StepReasonLabels: Map<String, Int> = mapOf(
     "outlet obstructed" to R.string.server_step_reason_outlet_obstructed,
     "nothing dispensed" to R.string.server_step_reason_nothing_dispensed,
     "hoppers empty" to R.string.server_step_reason_hoppers_empty,
+    "hopper 1 empty" to R.string.server_step_reason_hopper1_empty,
+    "hopper 2 empty" to R.string.server_step_reason_hopper2_empty,
     "bowl not empty" to R.string.server_step_reason_bowl_not_empty,
     "empty run" to R.string.server_step_reason_empty_run,
     "pump fault active" to R.string.server_step_reason_pump_fault,
@@ -441,5 +447,5 @@ internal val ErrorCauseLabels: Map<String, Int> = mapOf(
     "Error cleared" to R.string.server_error_cleared_because,
 )
 
-/** An operation's name, for "Deodorizing failed", and its line when it ran to its end. */
-internal class StepOperation(val name: Int, val done: Int)
+/** An operation's name, for "Deodorizing failed", its line when it ran to its end, and when it was cut short. */
+internal class StepOperation(val name: Int, val done: Int, val partial: Int? = null)

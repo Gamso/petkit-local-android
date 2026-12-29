@@ -19,14 +19,17 @@ data class StepLabel(
      * "Auto", "Periodic" or "Manual"; null when not said.
      */
     val trigger: String?,
-    /** It ran to its end. */
+    /** It ran to its end. A meal cut short did not, and is [partial]. */
     val done: Boolean,
     /**
      * Why it did not, lower case, as the server words it: the cause the device named ("bin
      * full"), else the outcome's detail ("bowl not empty"), else the outcome itself ("canceled",
-     * "terminated"); null for a plain "failed" or a step that is [done].
+     * "terminated"); null for a plain "failed", a step that is [done], or a [partial] one whose
+     * detail is only a result number.
      */
     val reason: String?,
+    /** It did part of its work: a meal that served fewer portions than planned. */
+    val partial: Boolean = false,
 ) {
     companion object {
         /** `decode.py::TRIGGER_SHORT`, lower case, to the server's own spelling. */
@@ -35,11 +38,15 @@ data class StepLabel(
 
         /** Every outcome word the decoder writes (`RESULT`, `FEED_RESULT`, the W7H's deep clean). */
         private val SHAPE = Regex(
-            "^(.+?) (completed|done|terminated|failed|canceled|stopped|blocked|skipped|refused|aborted)" +
-                "(?: \\((.+)\\))?$",
+            "^(.+?) (completed|done|terminated|failed|canceled|stopped|blocked|skipped|refused|aborted|" +
+                "incomplete)(?: \\((.+)\\))?$",
         )
         private const val CAUSE_SEPARATOR = " - "
         private const val FAILED = "failed"
+        private const val INCOMPLETE = "incomplete"
+
+        /** "result 10", an outcome the server has no words for: nothing to tell the reader. */
+        private val RESULT_NUMBER = Regex("result \\d+")
 
         /** The parts of [label], or null when it is not a completion's label. */
         fun parse(label: String): StepLabel? {
@@ -50,11 +57,14 @@ data class StepLabel(
             val words = subject.split(' ')
             val trigger = TRIGGERS[words.first()]?.takeIf { words.size > 1 }
             val done = outcome in DONE
+            val partial = outcome == INCOMPLETE
+            val why = detail.takeUnless { it.isEmpty() || (partial && RESULT_NUMBER.matches(it)) }
             return StepLabel(
                 operation = if (trigger != null) words.drop(1).joinToString(" ") else subject,
                 trigger = trigger,
                 done = done,
-                reason = if (done) null else cause ?: detail.ifEmpty { null } ?: outcome.takeUnless { it == FAILED },
+                reason = if (done) null else cause ?: why ?: outcome.takeUnless { it == FAILED || partial },
+                partial = partial,
             )
         }
     }

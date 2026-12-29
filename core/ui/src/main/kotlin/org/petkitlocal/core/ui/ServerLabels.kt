@@ -71,9 +71,9 @@ class ServerLabels(private val resources: Resources) {
 
     /**
      * A completion's label read by [StepLabel]: "Cleaning done", "Deodorizing failed",
-     * "Meal failed: bowl not empty". [serverLabel] for a label not read, or an operation this app
-     * does not know; a reason it does not know is kept in the server's words. An error's label is
-     * read too, for a part that is open on [deviceType].
+     * "Meal failed: bowl not empty", "Meal cut short: hopper 1 empty". [serverLabel] for a label
+     * not read, or an operation this app does not know; a reason it does not know is kept in the
+     * server's words. An error's label is read too, for a part that is open on [deviceType].
      */
     fun step(parsed: StepLabel?, serverLabel: String, deviceType: String? = null): String {
         val operation = parsed?.let { StepOperationLabels[it.operation] }
@@ -85,6 +85,8 @@ class ServerLabels(private val resources: Resources) {
 
             parsed.done -> resources.getString(operation.done)
 
+            parsed.partial -> partial(operation, reason) ?: serverLabel
+
             reason == null -> resources.getString(R.string.server_step_failed, resources.getString(operation.name))
 
             else -> resources.getString(
@@ -93,6 +95,14 @@ class ServerLabels(private val resources: Resources) {
                 openParts(reason, deviceType) ?: StepReasonLabels[reason]?.let(resources::getString) ?: reason,
             )
         }
+    }
+
+    /** [operation] cut short, with [reason] when it is known; null when it has no such line. */
+    private fun partial(operation: StepOperation, reason: String?): String? {
+        val line = operation.partial?.let(resources::getString)
+        if (line == null || reason == null) return line
+        val why = StepReasonLabels[reason]?.let(resources::getString) ?: reason
+        return resources.getString(R.string.server_step_because, line, why)
     }
 
     /** Whether [key] of that kind has a translation: for tests and for reporting gaps. */

@@ -100,8 +100,11 @@ object FeederDayRules {
         else -> FeederDayKind.Other
     }
 
-    /** The card says it did not run to its end: "Feeding failed (nothing dispensed)". */
-    fun failed(item: TimelineItem): Boolean = item.label?.let(StepLabel::parse)?.done == false
+    /**
+     * The card says nothing was served: "Feeding failed (nothing dispensed)". A meal cut short
+     * ("Feeding incomplete (hopper 1 empty)") served some, so it is not one.
+     */
+    fun failed(item: TimelineItem): Boolean = item.label?.let(StepLabel::parse)?.let { !it.done && !it.partial } == true
 
     /**
      * The card is a pet eating at a camera feeder: "Eating done", or "Eating started" for an
