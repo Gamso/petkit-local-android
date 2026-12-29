@@ -116,8 +116,8 @@ screen).
   meals and drinks the same way.
 - **Bottom action sheet**: the model's actions (clean, level, deodorize…), from
   `DeviceDetail.actions`. Destructive ones ask for confirmation and send `confirm: true`. An
-  action the server describes (`Action.description`, translated by key: Food Replenished only
-  acknowledges the food-low alert, issue #167) says so beside its button: under its name behind
+  action the server describes (`Action.description`, translated by key: Food Replenished
+  serves a portion from an empty hopper, Gamso/petkit-local#215) says so beside its button: under its name behind
   More, under its button on a part's dialog and in the settings, and first in its confirmation.
   A tile in the collapsed row has no room for it.
 - **Restart** (`reboot`, Gamso/petkit-local#180), on every embedded-Linux model (T5, T6, T7, D4H,

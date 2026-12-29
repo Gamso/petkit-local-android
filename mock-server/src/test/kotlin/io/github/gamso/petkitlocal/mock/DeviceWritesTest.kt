@@ -368,14 +368,14 @@ class DeviceWritesTest {
                     .map { it.jsonObject }
                     .associateBy { it["key"]!!.jsonPrimitive.content }
             val described = actions.getValue("food_replenished")["description"]!!.jsonPrimitive
-            assertTrue(described.content.startsWith("Only acknowledges"))
+            assertTrue("DISPENSES one portion" in described.content)
             // Written out as null, as the real server writes it.
             assertEquals(JsonNull, actions.getValue("feed_hopper_1")["description"])
         }
 
     @Test
-    fun `food replenished leaves an empty hopper empty, a feed from it fills it`() =
-        mockTest { _, api ->
+    fun `food replenished serves one portion from the empty hopper, then nothing`() =
+        mockTest { world, api ->
             api.login()
 
             suspend fun hopper2() =
@@ -387,11 +387,14 @@ class DeviceWritesTest {
                     .first { it["key"]!!.jsonPrimitive.content == "hopper2_level" }["display"]!!
                     .jsonPrimitive.content
             assertEquals("Empty", hopper2())
+            val before = world.timeline.cards.size
             assertEquals(200, api.post(action, "/devices/${Seed.D4SH}/actions/food_replenished").status)
-            assertEquals("Empty", hopper2())
-            assertEquals(200, api.post(action, "/devices/${Seed.D4SH}/actions/feed_hopper_2").status)
             kotlinx.coroutines.delay(300)
             assertEquals("Has food", hopper2())
+            assertEquals(before + 1, world.timeline.cards.size)
+            assertEquals(200, api.post(action, "/devices/${Seed.D4SH}/actions/food_replenished").status)
+            kotlinx.coroutines.delay(300)
+            assertEquals(before + 1, world.timeline.cards.size)
         }
 
     @Test

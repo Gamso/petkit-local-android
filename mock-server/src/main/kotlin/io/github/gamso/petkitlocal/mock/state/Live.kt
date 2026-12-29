@@ -319,8 +319,14 @@ private fun World.feederAction(
             }
         }
 
-        // "food_replenished" changes nothing: petkit-local only passes it on to the feeder, and a
-        // Dual-Hopper 2 shows no effect (petkit-local#167). The hopper flags are the feeder's own.
+        // One portion from each empty hopper, which is what clears its flag (petkit-local#215);
+        // nothing on a feeder that does not report its hoppers, or when none is empty.
+        "food_replenished" -> {
+            val empty = listOf("state.food1", "state.food2").map { if (device.number(it)?.toInt() == 0) 1 else 0 }
+            if (device.isDualHopper && empty.sum() > 0) {
+                playFeed(device, FeedSource.APP, null, empty[0], empty[1])
+            }
+        }
     }
 }
 

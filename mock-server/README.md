@@ -304,10 +304,10 @@ Actions behave like the device. For example, `cleaning_start` moves `device_stat
 "Mechanism started" and is then replaced by "Manual cleaning completed". A box that is already busy
 ignores a new start.
 
-A feeder's "food replenished" (`food_replenished`) changes nothing here, as on a real Dual-Hopper 2:
-petkit-local only passes it on, and the hopper levels are what the feeder reports. On the
-Dual-Hopper, a feed that puts out portions from a hopper marks that hopper as having food, which
-is how the seeded empty hopper 2 is filled again.
+A feeder's "food replenished" (`food_replenished`) serves one portion from each empty hopper of the
+Dual-Hopper, as petkit-local does (Gamso/petkit-local#215), and changes nothing on any other
+feeder or when no hopper is empty. A feed that puts out portions from a hopper marks that hopper as
+having food, which is how the seeded empty hopper 2 is filled again.
 
 ## Control API
 

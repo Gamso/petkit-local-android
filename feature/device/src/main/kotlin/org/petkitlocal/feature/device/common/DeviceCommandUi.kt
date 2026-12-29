@@ -93,7 +93,7 @@ fun ActionConfirmation(action: DeviceAction, onConfirm: () -> Unit, onDismiss: (
 
 /**
  * What [action] really does, beside its button, where the server says its name promises more
- * (`food_replenished` only acknowledges the food-low alert); nothing for most actions.
+ * (`food_replenished` serves food from an empty hopper); nothing for most actions.
  */
 @Composable
 fun ActionDescription(
