@@ -35,10 +35,11 @@ class BleFountainBluetooth @Inject constructor(private val transport: BleTranspo
         val bytes = secret.bytes()
         return try {
             onProgress(FountainLinkProgress.Connected)
-            val records = Ctw3Session(link, bytes, clock, timing).run { read, announced ->
+            val session = Ctw3Session(link, bytes, clock, timing)
+            val records = session.run { read, announced ->
                 onProgress(FountainLinkProgress.Reading(announced, read))
             }
-            FountainReadResult.Success(records)
+            FountainReadResult.Success(records, session.version)
         } catch (e: BleLinkException) {
             FountainReadResult.Failure(e.failure)
         } finally {

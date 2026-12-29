@@ -535,6 +535,13 @@ class ContractTest {
                     .filter { it["kind"]!!.jsonPrimitive.content == "drinking" }
             assertEquals(listOf(30, 12), cards.map { it["duration_sec"]!!.jsonPrimitive.int })
 
+            // The version comes with an upload, an empty one included; one that is not two bytes is ignored.
+            suspend fun firmware() = api.get("/devices/{id}", "/devices/${Seed.CTW3}")["device"].jsonObject["firmware"]
+            api.post(drinks, "/accessories/${Seed.CTW3}/drinks", """{"records":[],"version":{"hardware":1,"firmware":256}}""")
+            assertEquals(JsonNull, firmware())
+            api.post(drinks, "/accessories/${Seed.CTW3}/drinks", """{"records":[],"version":{"hardware":1,"firmware":111}}""")
+            assertEquals("1.111", firmware()!!.jsonPrimitive.content)
+
             assertEquals("sync_unsupported", api.post(drinks, "/accessories/${Seed.W5}/drinks", """{"records":[]}""").error)
             assertEquals("bad_parameter", api.post(drinks, "/accessories/${Seed.CTW3}/drinks", """{"records":{}}""").error)
             assertEquals("bad_parameter", api.post(drinks, "/accessories/${Seed.CTW3}/drinks", """{"records":[],"source":"relay"}""").error)

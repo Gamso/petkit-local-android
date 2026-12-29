@@ -340,7 +340,8 @@ screen).
   with the server's own words), the fountain refusing the key, the clock or the stream, the
   fountain no longer answering, the link lost, or the server unreachable. Its second row says
   when a sync last succeeded on this phone. A tap syncs again (asking for the permission first
-  when needed); it takes no tap only while a sync runs.
+  when needed); it takes no tap only while a sync runs. The sync also tells the server the
+  fountain's firmware, shown then on its page and in its settings as any device's is.
 - **Link badge** (CTW3, issue #122): beside the sync line, how the phone reaches the fountain
   now: **Bluetooth** while the drink sync holds a direct link, **Relay** otherwise (through its
   parent). The rule also knows **Server** (a fountain on Wi-Fi), but only a fountain the phone

@@ -34,7 +34,7 @@ data class DeviceIdentity(
     val online: Boolean,
     /** Null for a transport the server added later. */
     val link: DeviceLink?,
-    /** Null for an accessory, whose firmware the server does not know. */
+    /** Null while the server does not know it: an accessory's comes only from a CTW3's drink sync. */
     val firmware: String?,
     val serial: String?,
 )

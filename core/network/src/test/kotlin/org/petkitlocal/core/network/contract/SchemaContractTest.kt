@@ -17,6 +17,7 @@ import org.junit.jupiter.api.TestFactory
 import org.petkitlocal.core.network.PetkitJson
 import org.petkitlocal.core.network.dto.AccessoryKind
 import org.petkitlocal.core.network.dto.AccessoryRefDto
+import org.petkitlocal.core.network.dto.AccessoryVersionDto
 import org.petkitlocal.core.network.dto.ActionDto
 import org.petkitlocal.core.network.dto.ActionRequestDto
 import org.petkitlocal.core.network.dto.ActionResultDto
@@ -117,6 +118,7 @@ class SchemaContractTest {
         "ActionResult" to ActionResultDto.serializer(),
         "BleSync" to BleSyncDto.serializer(),
         "DrinkUploadRequest" to DrinkUploadRequestDto.serializer(),
+        "AccessoryVersion" to AccessoryVersionDto.serializer(),
         "DrinkRecordUpload" to DrinkRecordUploadDto.serializer(),
         "DrinkUploadResult" to DrinkUploadResultDto.serializer(),
         "EntityWriteRequest" to EntityWriteRequestDto.serializer(),

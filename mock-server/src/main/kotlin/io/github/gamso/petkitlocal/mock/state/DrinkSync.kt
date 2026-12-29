@@ -29,6 +29,7 @@ const val MAX_DRINK_RECORDS = 5000
 private const val EARLIEST_RECORD = 1_577_836_800L
 private const val DAY = 86_400L
 private const val MAX_U32 = 0xFFFF_FFFFL
+private const val MAX_U8 = 255L
 private const val MAX_S16 = 32_767L
 
 /** `GET /accessories/{id}/ble-sync`. */
@@ -66,7 +67,8 @@ private fun drinkCursor(device: MockDevice): Long? =
 /**
  * `POST /accessories/{id}/drinks`: each plausible record not held yet becomes a drinking card,
  * sent on `/ws` as the relay path's would be. A record held is a duplicate; one implausible is
- * skipped, never refused.
+ * skipped, never refused. `version`, the two bytes the fountain answers to command 200, becomes the
+ * accessory's firmware; anything else there is ignored.
  */
 fun World.uploadDrinks(
     device: MockDevice,
@@ -78,6 +80,9 @@ fun World.uploadDrinks(
     if (source != null && source != JsonPrimitive("phone-ble")) throw ApiException(400, "bad_parameter", "source must be phone-ble")
     if (records.size > MAX_DRINK_RECORDS) {
         throw ApiException(413, "too_many_records", "at most $MAX_DRINK_RECORDS records per upload")
+    }
+    firmware(body["version"])?.let { firmware ->
+        change(device, reported = false) { device.bleFirmware = firmware }
     }
     var stored = 0
     var duplicates = 0
@@ -106,6 +111,13 @@ fun World.uploadDrinks(
         }
     }
     return DrinkUploadResult(stored = stored, duplicates = duplicates, skipped = skipped, cursor = drinkCursor(device))
+}
+
+/** "1.111" from `{"hardware": 1, "firmware": 111}`; null unless both are whole bytes. */
+private fun firmware(version: JsonElement?): String? {
+    val pair = version as? JsonObject ?: return null
+    val (hardware, firmware) = listOf("hardware", "firmware").map { pair[it].strictLong()?.takeIf { byte -> byte in 0..MAX_U8 } }
+    return if (hardware == null || firmware == null) null else "$hardware.$firmware"
 }
 
 /** Within its width, a stay not negative, and a time from 2020 to a day ahead (`history.py`). */

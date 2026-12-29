@@ -22,6 +22,7 @@ import org.petkitlocal.core.domain.DomainError
 import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.drinksync.DrinkRecord
 import org.petkitlocal.core.domain.drinksync.DrinkUploadResult
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 import org.petkitlocal.core.network.PetkitApi
 import org.petkitlocal.core.network.PetkitHttpClient
 
@@ -104,6 +105,19 @@ class DrinkSyncRepositoryImplTest {
             "POST /app/v1/accessories/3003/drinks " +
                 """{"records":[{"work_time":816508800,"stay_time":12},""" +
                 """{"work_time":816512400,"stay_time":30}],"source":"phone-ble"}""",
+            requests.single(),
+        )
+    }
+
+    @Test
+    fun `the fountain's version goes up as it sent it, with no records too`() = runTest {
+        answer = 200 to """{"stored":0,"duplicates":0,"skipped":0,"cursor":null}"""
+
+        repository().uploadDrinks(3003, emptyList(), FountainVersion(hardware = 1, firmware = 111))
+
+        assertEquals(
+            "POST /app/v1/accessories/3003/drinks " +
+                """{"records":[],"source":"phone-ble","version":{"hardware":1,"firmware":111}}""",
             requests.single(),
         )
     }

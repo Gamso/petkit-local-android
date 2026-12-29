@@ -12,6 +12,7 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.core.domain.drinksync.FountainLinkProgress
 import org.petkitlocal.core.domain.drinksync.FountainReadResult
 import org.petkitlocal.core.domain.drinksync.FountainSecret
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 
 @Suppress("MagicNumber")
 class PetkitFramesTest {
@@ -88,7 +89,8 @@ class PetkitFramesTest {
 
     @Test
     fun `reading the history reports each stage, closes the link, and says why it failed`() = runTest {
-        val fountain = ScriptedFountain(records = listOf(DrinkRecord(1, 5)))
+        val fountain =
+            ScriptedFountain(records = listOf(DrinkRecord(1, 5)), replies = mapOf(200 to byteArrayOf(1, 111)))
         val transport = ScriptedTransport(fountain)
         val bluetooth = BleFountainBluetooth(transport, java.time.Clock.systemUTC())
         val progress = mutableListOf<FountainLinkProgress>()
@@ -97,7 +99,7 @@ class PetkitFramesTest {
             progress += it
         }
 
-        assertEquals(FountainReadResult.Success(listOf(DrinkRecord(1, 5))), result)
+        assertEquals(FountainReadResult.Success(listOf(DrinkRecord(1, 5)), FountainVersion(1, 111)), result)
         assertEquals(
             listOf(
                 FountainLinkProgress.Searching,

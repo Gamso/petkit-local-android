@@ -58,7 +58,8 @@ sealed interface DrinkSyncFailure {
  * Syncs one fountain's drink history (issue #104): checks the phone's Bluetooth, asks petkit-local
  * for the fountain's address and secret, runs PetKit's session with the fountain, uploads the
  * records newer than what the server already holds, re-reads the timeline of the days they fall
- * on so History shows them, and records the success on this phone.
+ * on so History shows them, and records the success on this phone. The fountain's firmware, read in
+ * the same session, goes up with them, or alone when there is nothing new.
  *
  * The caller has checked the Bluetooth permissions ([BluetoothAccess]). The secret lives only
  * for the session and is wiped after it, whatever happened.
@@ -84,7 +85,7 @@ class SyncDrinksUseCase @Inject constructor(
         }
         return when (read) {
             is FountainReadResult.Failure -> failed(read.reason)
-            is FountainReadResult.Success -> upload(ready.info, read.records, report)
+            is FountainReadResult.Success -> upload(ready.info, read, report)
         }
     }
 
@@ -115,19 +116,22 @@ class SyncDrinksUseCase @Inject constructor(
 
     private suspend fun upload(
         info: BleSyncInfo,
-        records: List<DrinkRecord>,
+        read: FountainReadResult.Success,
         report: suspend (DrinkSyncStep) -> Unit,
     ): DrinkSyncStep {
         // Only what the server does not hold yet: the upload is idempotent, but smaller is kinder.
         val cursor = info.historyCursor
-        val fresh = records.distinctBy { it.workTime }
+        val fresh = read.records.distinctBy { it.workTime }
             .filter { cursor == null || it.workTime + info.clockEpoch > cursor }
             .sortedBy { it.workTime }
         var stored = 0
-        if (fresh.isNotEmpty()) {
+        if (fresh.isEmpty()) {
+            // Only the version to say. Its failure is not the sync's: every drink is on the server.
+            read.version?.let { repository.uploadDrinks(info.id, emptyList(), it) }
+        } else {
             report(DrinkSyncStep.Uploading(fresh.size))
             for (chunk in fresh.chunked(DrinkSyncRepository.MAX_RECORDS_PER_UPLOAD)) {
-                when (val result = repository.uploadDrinks(info.id, chunk)) {
+                when (val result = repository.uploadDrinks(info.id, chunk, read.version)) {
                     is Outcome.Failure -> return DrinkSyncStep.Failed(DrinkSyncFailure.Server(result.error))
                     is Outcome.Success -> stored += result.value.stored
                 }

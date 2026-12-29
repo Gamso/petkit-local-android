@@ -282,8 +282,8 @@ has the command.
 **W5, CTW3 and K3 are Bluetooth accessories.** In petkit-local they reach the server through a
 parent device (`app_api/inventory.py`), with the entities and buttons petkit-local's BLE
 definitions give them: a fountain's filter reset (destructive), none on a K3. A K3 has no
-`last_seen` of its own, and no accessory has a firmware version. The control API's `offline` and
-`online` refuse an accessory (400): take its parent offline instead.
+`last_seen` of its own, and no accessory has a firmware version until an upload of a CTW3's drinks
+brings its (`version`), as in petkit-local. The control API's `offline` and `online` refuse an accessory (400): take its parent offline instead.
 
 ## Scenarios
 
