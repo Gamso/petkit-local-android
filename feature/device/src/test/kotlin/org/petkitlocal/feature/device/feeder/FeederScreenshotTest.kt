@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
  * also at 130 %: a single hopper with its plan and a one-off feed, the dual one; the weekly plan's
  * week and day, a meal's sheet with its problem, "apply to other days", and the serve sheet now
  * and for later (issue #128); the dual hopper's sheet expanded and the food pill's dialog, where
- * Food Replenished says what it does (issue #167).
+ * Food Replenished says what it does (Gamso/petkit-local#215).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -62,7 +62,7 @@ class FeederScreenshotTest(private val variant: ScreenshotVariant) {
         capture("feeder_dual_hopper_2") { PreviewImages { Screen(FeederFixtures.dualHopper2) } }
     }
 
-    /** The Dual-Hopper's sheet expanded: Food Replenished says what it really does (issue #167). */
+    /** The Dual-Hopper's sheet expanded: Food Replenished says what it really does (Gamso/petkit-local#215). */
     @Test
     @Config(qualifiers = "w360dp-h2800dp-xhdpi", sdk = [36])
     fun dualSheet() {

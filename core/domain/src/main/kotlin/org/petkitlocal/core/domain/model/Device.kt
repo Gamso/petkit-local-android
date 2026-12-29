@@ -141,7 +141,7 @@ data class DeviceAction(
     val switchedOn: Boolean? = null,
     /**
      * What the button really does, in the server's English, where its name promises more
-     * (`food_replenished` only acknowledges the food-low alert); null for most actions. Shown
+     * (`food_replenished` serves food from an empty hopper); null for most actions. Shown
      * beside the button, translated by [key].
      */
     val description: String? = null,

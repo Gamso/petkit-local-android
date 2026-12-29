@@ -38,9 +38,10 @@ import org.petkitlocal.core.testing.Household.withClips
 object FeederFixtures {
     /** petkit-local's own text (`ha/entities/buttons.py`), as the mock serves it. */
     const val FOOD_REPLENISHED_DESCRIPTION =
-        "Only acknowledges the food-low alert; it does not reset the food level. On a feeder that reports " +
-            "each hopper (a D4SH Dual-Hopper, for one), an empty hopper clears only after a feed from it " +
-            "dispenses its full portion: refilling and pressing this does not clear it."
+        "Press it after refilling. On a feeder that reports each hopper (a D4SH Dual-Hopper), it DISPENSES " +
+            "one portion from each hopper reported empty: that is what makes the feeder see the food again " +
+            "and ends its alert. If no hopper is reported empty, nothing is dispensed. On any other feeder " +
+            "it only acknowledges the food-low alert."
 
     /** petkit-local's own text for Restart (`ha/entities/buttons.py`). */
     const val RESTART_DESCRIPTION =

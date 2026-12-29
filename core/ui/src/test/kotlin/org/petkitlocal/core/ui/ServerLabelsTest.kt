@@ -38,8 +38,8 @@ class ServerLabelsTest {
     @Test
     @Config(qualifiers = "fr")
     fun `an action's description is found by key, only when the server sends one`() {
-        val served = "Only acknowledges the food-low alert; it does not reset the food level."
-        assertTrue(labels.actionDescription("food_replenished", served)!!.startsWith("Acquitte seulement"))
+        val served = "Press it after refilling."
+        assertTrue(labels.actionDescription("food_replenished", served)!!.contains("des croquettes tombent"))
         assertEquals(null, labels.actionDescription("food_replenished", null))
         assertEquals("Does something new.", labels.actionDescription("brand_new", "Does something new."))
     }
@@ -52,9 +52,9 @@ class ServerLabelsTest {
     }
 
     @Test
-    fun `in English, Food Replenished says a full feed is what clears an empty hopper`() {
+    fun `in English, Food Replenished says that food drops from an empty hopper`() {
         val description = labels.actionDescription("food_replenished", "server text")!!
-        assertTrue(description.startsWith("Only acknowledges the food-low alert"))
+        assertTrue(description.contains("food drops into the bowl"))
     }
 
     @Test

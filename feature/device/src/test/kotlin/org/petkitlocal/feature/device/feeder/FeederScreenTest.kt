@@ -292,10 +292,10 @@ class FeederScreenTest {
         show(FeederFixtures.eating())
         compose.onNodeWithTag(DeviceTestTags.SHEET_MORE).performClick()
         compose.onNodeWithTag(DeviceTestTags.actionDescription("food_replenished"), useUnmergedTree = true)
-            .assertTextContains("Only acknowledges the food-low alert", substring = true)
+            .assertTextContains("food drops into the bowl", substring = true)
         // TalkBack reads it with the row's name, and a tap still sends the action.
         compose.onNode(
-            hasText("Food Replenished") and hasText("Only acknowledges", substring = true) and hasClickAction(),
+            hasText("Food Replenished") and hasText("food drops", substring = true) and hasClickAction(),
         ).performClick()
         // Feed, which the server does not describe, has no line of its own.
         compose.onNodeWithTag(DeviceTestTags.actionDescription("feed"), useUnmergedTree = true).assertDoesNotExist()
@@ -307,7 +307,7 @@ class FeederScreenTest {
         show(FeederFixtures.single.copy(openPart = DevicePart.Food))
 
         compose.onNodeWithTag(DeviceTestTags.actionDescription("food_replenished"))
-            .assertTextContains("serves its full portion", substring = true)
+            .assertTextContains("serves one portion from each empty hopper", substring = true)
         // The dialog's button, not the sheet's tile of the same name (a Solo keeps it in view).
         compose.onNode(
             hasText("Food Replenished") and hasClickAction() and
