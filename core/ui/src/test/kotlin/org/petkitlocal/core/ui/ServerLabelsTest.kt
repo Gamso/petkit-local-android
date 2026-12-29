@@ -132,6 +132,17 @@ class ServerLabelsTest {
     }
 
     @Test
+    @Config(qualifiers = "fr")
+    fun `a meal cut short names the hopper that ran empty`() {
+        fun step(label: String) = labels.step(StepLabel.parse(label), label)
+        assertEquals("Repas incomplet : réservoir 1 vide", step("Feeding incomplete (hopper 1 empty)"))
+        assertEquals("Repas incomplet : réservoirs vides", step("Feeding incomplete (hoppers empty)"))
+        assertEquals("Repas incomplet", step("Feeding incomplete (result 10)"))
+        // Only a meal is said to be cut short: anything else stays the server's text.
+        assertEquals("Cleaning incomplete (x)", step("Cleaning incomplete (x)"))
+    }
+
+    @Test
     fun `an open part of a Pura Max is named wherever its fault shows`() {
         val stopped = "Auto cleaning terminated - hall sensor (T)"
         assertEquals(
@@ -191,6 +202,7 @@ class ServerLabelsTest {
         val resources = ApplicationProvider.getApplicationContext<Context>().resources
         StepOperationLabels.forEach { (key, op) ->
             assertTrue(key, resources.getString(op.name).isNotBlank() && resources.getString(op.done).isNotBlank())
+            op.partial?.let { assertTrue(key, resources.getString(it).isNotBlank()) }
         }
         StepReasonLabels.forEach { (key, id) -> assertTrue(key, resources.getString(id).isNotBlank()) }
         OpenPartLabels.forEach { (type, parts) ->

@@ -85,6 +85,15 @@ class FeederDayRulesTest {
         assertEquals(5, page.day.rows.size)
     }
 
+    @Test
+    fun `a meal cut short was still served`() {
+        val short = feed(6, at(17, 30), "Feeding incomplete (hopper 1 empty)")
+
+        val page = FeederRules.page(device(2004, DeviceFamily.Feeder), null, null, cards + short, at(18, 0), paris)
+
+        assertEquals(2, page.mealsToday)
+    }
+
     private fun feed(id: Long, at: Instant, label: String): TimelineItem =
         item(id, 2004, at, TimelineCategory.Feeding).copy(kind = "feeding", eventKind = "feeding", label = label)
 }

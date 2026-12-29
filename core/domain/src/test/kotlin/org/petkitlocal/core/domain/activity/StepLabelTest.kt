@@ -57,6 +57,19 @@ class StepLabelTest {
         )
     }
 
+    @Test
+    fun `a meal cut short is neither done nor failed outright`() {
+        assertEquals(
+            failed("feeding", null, "hopper 1 empty").copy(partial = true),
+            StepLabel.parse("Feeding incomplete (hopper 1 empty)"),
+        )
+        // The server had no words for the number: nothing worth showing.
+        assertEquals(
+            failed("feeding", null, null).copy(partial = true),
+            StepLabel.parse("Feeding incomplete (result 10)"),
+        )
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
