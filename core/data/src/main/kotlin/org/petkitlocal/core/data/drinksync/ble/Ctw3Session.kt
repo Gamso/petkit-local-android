@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.petkitlocal.core.domain.drinksync.DrinkRecord
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 
 /** How long the session waits, and how often it asks again. */
 data class Ctw3Timing(
@@ -47,6 +48,10 @@ class Ctw3Session(
     private val frames = Channel<PetkitFrame>(Channel.UNLIMITED)
     private var sequence = 0
 
+    /** What the fountain answered to the 200; null before it has, or when its answer was too short. */
+    var version: FountainVersion? = null
+        private set
+
     /**
      * Runs the session; [onReading] hears how many drinks the fountain announced (`announced`),
      * first with none `read`, then again each time a batch of the stream comes whole.
@@ -57,6 +62,7 @@ class Ctw3Session(
             for (step in STEPS) {
                 val reply = request(step, payload(step))
                 refusal(step, reply)?.let { fail(it, "the fountain refused $step") }
+                if (step == Ctw3Cmd.GET_VERSION) version = Ctw3Payloads.version(reply)
             }
             val history = request(Ctw3Cmd.SYNC_HISTORY)
             val bytes =

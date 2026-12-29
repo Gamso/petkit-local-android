@@ -84,6 +84,12 @@ data class BleSyncInfo(
  */
 data class DrinkRecord(val workTime: Long, val stayTime: Int)
 
+/**
+ * What the fountain answers to command 200, its two bytes as sent. The server keeps them and serves
+ * them back as the device's firmware ("1.111"), which is what the app shows.
+ */
+data class FountainVersion(val hardware: Int, val firmware: Int)
+
 /** What the server made of an upload. */
 data class DrinkUploadResult(val stored: Int, val duplicates: Int, val skipped: Int, val cursor: Long?)
 
@@ -96,8 +102,15 @@ interface DrinkSyncRepository {
      */
     suspend fun bleSync(accessoryId: Long): Outcome<BleSyncInfo>
 
-    /** At most [MAX_RECORDS_PER_UPLOAD] records per call. */
-    suspend fun uploadDrinks(accessoryId: Long, records: List<DrinkRecord>): Outcome<DrinkUploadResult>
+    /**
+     * At most [MAX_RECORDS_PER_UPLOAD] records per call, none included: [version] may go up alone.
+     * A server older than [version] ignores it.
+     */
+    suspend fun uploadDrinks(
+        accessoryId: Long,
+        records: List<DrinkRecord>,
+        version: FountainVersion? = null,
+    ): Outcome<DrinkUploadResult>
 
     /** When a sync of [accessoryId] last succeeded on this phone; null if never. */
     fun observeLastSync(accessoryId: Long): Flow<Instant?>
@@ -177,7 +190,8 @@ interface FountainBluetooth {
 }
 
 sealed interface FountainReadResult {
-    data class Success(val records: List<DrinkRecord>) : FountainReadResult
+    /** [version] is null when the fountain's answer was too short to hold one. */
+    data class Success(val records: List<DrinkRecord>, val version: FountainVersion? = null) : FountainReadResult
 
     data class Failure(val reason: FountainLinkFailure) : FountainReadResult
 }

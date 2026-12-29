@@ -115,7 +115,9 @@ in CI fails the build if a feature imports a data-layer package.
     reassembled across notifications (`PetkitFrames.Assembler`). It is pure Kotlin, replayed in
     unit tests against a scripted fountain.
   - `SyncDrinksUseCase` (core:domain) asks the server for the address and secret, runs the session,
-    uploads what is newer than the server's cursor and re-reads those days' timeline. The secret
+    uploads what is newer than the server's cursor and re-reads those days' timeline. The fountain's
+    version (its answer to 200) goes up with the drinks, or alone when there are none; the app shows
+    it once the server serves it back as the device's `firmware`, like any other's. The secret
     lives for one sync only (`FountainSecret`, zeroed after it, never logged or written).
 - **Repositories**: single source of truth in Room for devices, pets and timeline pages.
   - REST refreshes write to Room.

@@ -36,11 +36,17 @@ data class DrinkUploadRequestDto(
     @SerialName("records") val records: List<DrinkRecordUploadDto>,
     /** `phone-ble`, the only value (and the server's default). */
     @SerialName("source") val source: String? = null,
+    /** What the fountain answered to command 200; left out when it gave none. */
+    @SerialName("version") val version: AccessoryVersionDto? = null,
 ) {
     companion object {
         const val SOURCE_PHONE_BLE = "phone-ble"
     }
 }
+
+/** `AccessoryVersion`: the two bytes as the fountain sent them, served back as `DeviceSummary.firmware`. */
+@Serializable
+data class AccessoryVersionDto(@SerialName("hardware") val hardware: Int, @SerialName("firmware") val firmware: Int)
 
 /** `DrinkRecordUpload`: one record exactly as the fountain sent it. */
 @Serializable

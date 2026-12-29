@@ -91,6 +91,32 @@ class SyncDrinksUseCaseTest {
     }
 
     @Test
+    fun `the fountain's version goes up with the drinks`() = runTest {
+        bluetooth.records = listOf(newer)
+        bluetooth.version = FountainVersion(hardware = 1, firmware = 111)
+
+        assertEquals(DrinkSyncStep.Done(1), sync(ACCESSORY).toList().last())
+        assertEquals(listOf(listOf(newer)), repository.uploads)
+        assertEquals(listOf<FountainVersion?>(FountainVersion(1, 111)), repository.versions)
+    }
+
+    @Test
+    fun `with nothing new the version goes up alone, and its failure is not the sync's`() = runTest {
+        repository.info = info(cursor = newer.workTime + EPOCH)
+        repository.uploadResult = Outcome.Failure(DomainError.Network())
+        bluetooth.records = listOf(newer)
+        bluetooth.version = FountainVersion(hardware = 1, firmware = 111)
+
+        val steps = sync(ACCESSORY).toList()
+
+        assertEquals(DrinkSyncStep.Done(0), steps.last())
+        assertTrue(steps.none { it is DrinkSyncStep.Uploading })
+        assertEquals(listOf(emptyList<DrinkRecord>()), repository.uploads)
+        assertEquals(listOf<FountainVersion?>(FountainVersion(1, 111)), repository.versions)
+        assertEquals(now, repository.lastSync.value)
+    }
+
+    @Test
     fun `an empty history is a success`() = runTest {
         bluetooth.records = emptyList()
         assertEquals(DrinkSyncStep.Done(0), sync(ACCESSORY).toList().last())
@@ -201,6 +227,7 @@ class SyncDrinksUseCaseTest {
         var bleSyncCalls = 0
         var uploadResult: Outcome<DrinkUploadResult>? = null
         val uploads = mutableListOf<List<DrinkRecord>>()
+        val versions = mutableListOf<FountainVersion?>()
         val lastSync = MutableStateFlow<Instant?>(null)
 
         override suspend fun bleSync(accessoryId: Long): Outcome<BleSyncInfo> {
@@ -208,8 +235,13 @@ class SyncDrinksUseCaseTest {
             return bleSyncResult ?: Outcome.Success(info.copy(secret = FountainSecret.fromHex("123456789abcdef0")))
         }
 
-        override suspend fun uploadDrinks(accessoryId: Long, records: List<DrinkRecord>): Outcome<DrinkUploadResult> {
-            uploads += records
+        override suspend fun uploadDrinks(
+            accessoryId: Long,
+            records: List<DrinkRecord>,
+            version: FountainVersion?,
+        ): Outcome<DrinkUploadResult> {
+            uploads.add(records)
+            versions += version
             return uploadResult ?: Outcome.Success(DrinkUploadResult(records.size, 0, 0, null))
         }
 
@@ -223,6 +255,7 @@ class SyncDrinksUseCaseTest {
     private class FakeBluetooth : FountainBluetooth {
         var availability = BluetoothAvailability.Ready
         var records: List<DrinkRecord> = emptyList()
+        var version: FountainVersion? = null
         var failure: FountainLinkFailure? = null
         var mac: String? = null
         var secret: FountainSecret? = null
@@ -243,7 +276,7 @@ class SyncDrinksUseCaseTest {
             failure?.let { return FountainReadResult.Failure(it) }
             onProgress(FountainLinkProgress.Reading(records.size))
             onProgress(FountainLinkProgress.Reading(records.size, records.size))
-            return FountainReadResult.Success(records)
+            return FountainReadResult.Success(records, version)
         }
     }
 

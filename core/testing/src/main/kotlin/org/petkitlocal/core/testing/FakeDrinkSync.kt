@@ -16,6 +16,7 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.core.domain.drinksync.FountainLinkProgress
 import org.petkitlocal.core.domain.drinksync.FountainReadResult
 import org.petkitlocal.core.domain.drinksync.FountainSecret
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 
 /** The sync routes, scripted: [bleSyncResult] answers, every upload is kept and stored whole. */
 class FakeDrinkSyncRepository : DrinkSyncRepository {
@@ -31,7 +32,11 @@ class FakeDrinkSyncRepository : DrinkSyncRepository {
         is Outcome.Failure -> result
     }
 
-    override suspend fun uploadDrinks(accessoryId: Long, records: List<DrinkRecord>): Outcome<DrinkUploadResult> {
+    override suspend fun uploadDrinks(
+        accessoryId: Long,
+        records: List<DrinkRecord>,
+        version: FountainVersion?,
+    ): Outcome<DrinkUploadResult> {
         uploads += records
         return uploadResult?.invoke(records) ?: Outcome.Success(DrinkUploadResult(records.size, 0, 0, null))
     }

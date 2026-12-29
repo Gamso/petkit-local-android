@@ -8,11 +8,13 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.petkitlocal.core.domain.drinksync.DrinkRecord
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 
 /** PetKit's session with a CTW3, replayed against [ScriptedFountain]. */
 @Suppress("MagicNumber")
@@ -142,6 +144,28 @@ class Ctw3SessionTest {
 
         assertEquals(-1, announced)
         assertTrue(fountain.written.none { it.cmd == 80 })
+    }
+
+    @Test
+    fun `the 200's two bytes are the version, read even with no history`() = runTest {
+        val session = session(ScriptedFountain(replies = mapOf(200 to byteArrayOf(1, 111))))
+        assertNull(session.version)
+        session.run { _, _ -> }
+        assertEquals(FountainVersion(hardware = 1, firmware = 111), session.version)
+
+        // Bytes, not signed numbers; anything after them is left alone.
+        val high = session(ScriptedFountain(replies = mapOf(200 to byteArrayOf(2, 0xC8.toByte(), 9))))
+        high.run { _, _ -> }
+        assertEquals(FountainVersion(hardware = 2, firmware = 200), high.version)
+    }
+
+    @Test
+    fun `an answer too short to hold a version costs the session nothing`() = runTest {
+        for (reply in listOf(byteArrayOf(), byteArrayOf(1))) {
+            val session = session(ScriptedFountain(records = listOf(first), replies = mapOf(200 to reply)))
+            assertEquals(listOf(first), session.run { _, _ -> })
+            assertNull(session.version)
+        }
     }
 
     @Test

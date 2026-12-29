@@ -51,6 +51,7 @@ class ScriptedFountainTransport(private val secret: ByteArray, private val recor
         private fun answer(request: PetkitFrame) {
             val data = when (request.cmd) {
                 Ctw3Cmd.SECURITY_CHECK -> byteArrayOf(if (request.data.contentEquals(secret)) 1 else 0)
+                Ctw3Cmd.GET_VERSION -> VERSION
                 Ctw3Cmd.SYNC_HISTORY -> history(records.size * RECORD_LEN)
                 else -> byteArrayOf(1)
             }
@@ -81,6 +82,9 @@ class ScriptedFountainTransport(private val secret: ByteArray, private val recor
         const val MTU = 247
         const val RECORD_LEN = 6
         const val FIRST_PUSH_SEQ = 100
+
+        /** Hardware 1, firmware 111. */
+        val VERSION = byteArrayOf(1, 111)
 
         fun history(bytes: Int) =
             byteArrayOf(0, (bytes shr 24).toByte(), (bytes shr 16).toByte(), (bytes shr 8).toByte(), bytes.toByte())

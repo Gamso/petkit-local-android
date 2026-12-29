@@ -13,8 +13,10 @@ import org.petkitlocal.core.domain.drinksync.DrinkRecord
 import org.petkitlocal.core.domain.drinksync.DrinkSyncRepository
 import org.petkitlocal.core.domain.drinksync.DrinkUploadResult
 import org.petkitlocal.core.domain.drinksync.FountainSecret
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 import org.petkitlocal.core.domain.map
 import org.petkitlocal.core.network.PetkitApi
+import org.petkitlocal.core.network.dto.AccessoryVersionDto
 import org.petkitlocal.core.network.dto.DrinkRecordUploadDto
 import org.petkitlocal.core.network.dto.DrinkUploadRequestDto
 import org.petkitlocal.core.network.error.apiCall
@@ -39,16 +41,20 @@ class DrinkSyncRepositoryImpl @Inject constructor(private val api: PetkitApi, pr
         )
     }
 
-    override suspend fun uploadDrinks(accessoryId: Long, records: List<DrinkRecord>): Outcome<DrinkUploadResult> =
-        apiCall {
-            api.uploadAccessoryDrinks(
-                accessoryId,
-                DrinkUploadRequestDto(
-                    records = records.map { DrinkRecordUploadDto(workTime = it.workTime, stayTime = it.stayTime) },
-                    source = DrinkUploadRequestDto.SOURCE_PHONE_BLE,
-                ),
-            )
-        }.map { DrinkUploadResult(it.stored, it.duplicates, it.skipped, it.cursor) }
+    override suspend fun uploadDrinks(
+        accessoryId: Long,
+        records: List<DrinkRecord>,
+        version: FountainVersion?,
+    ): Outcome<DrinkUploadResult> = apiCall {
+        api.uploadAccessoryDrinks(
+            accessoryId,
+            DrinkUploadRequestDto(
+                records = records.map { DrinkRecordUploadDto(workTime = it.workTime, stayTime = it.stayTime) },
+                source = DrinkUploadRequestDto.SOURCE_PHONE_BLE,
+                version = version?.let { AccessoryVersionDto(hardware = it.hardware, firmware = it.firmware) },
+            ),
+        )
+    }.map { DrinkUploadResult(it.stored, it.duplicates, it.skipped, it.cursor) }
 
     override fun observeLastSync(accessoryId: Long): Flow<Instant?> =
         store.lastSync(accessoryId).map { millis -> millis?.let(Instant::ofEpochMilli) }

@@ -110,6 +110,8 @@ class DrinkSyncFlowTest {
         waitFor(line() and hasText("Done: 2 new drinks"))
         waitFor(line() and hasText("Last synced today at", substring = true))
         assertEquals(listOf(MAC), fountain.connectedTo)
+        // Its firmware came with the sync, through the server.
+        waitFor(hasText("Firmware 1.111"))
         // The drinks are on the server, and on the page: today's activity lists both.
         compose.onNodeWithTag(PageTestTags.LIST).performScrollToNode(hasTestTag(ActivityTestTags.CARD))
         compose.waitUntil(TIMEOUT_MS) { activityRows() == 2 }

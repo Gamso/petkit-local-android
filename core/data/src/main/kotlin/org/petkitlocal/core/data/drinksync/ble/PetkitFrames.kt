@@ -2,6 +2,7 @@ package org.petkitlocal.core.data.drinksync.ble
 
 import java.util.UUID
 import org.petkitlocal.core.domain.drinksync.DrinkRecord
+import org.petkitlocal.core.domain.drinksync.FountainVersion
 
 /*
  * The frames PetKit's Bluetooth fountains speak, as PetKit's app 13.8.1 builds and parses them
@@ -247,6 +248,10 @@ object Ctw3Payloads {
         if (data.size < 5) return null
         return (1..4).fold(0L) { acc, i -> (acc shl 8) or (data[i].toLong() and 0xFF) }
     }
+
+    /** The 200 reply: byte 0 the hardware's revision, byte 1 the firmware; null if short. */
+    fun version(data: ByteArray): FountainVersion? =
+        if (data.size < 2) null else FountainVersion(data[0].toInt() and 0xFF, data[1].toInt() and 0xFF)
 
     /** The records of one packet; a trailing part-record is dropped, as the app's `len / 6` drops it. */
     fun records(data: ByteArray): List<DrinkRecord> = (0 until data.size / RECORD_LEN).map { n ->

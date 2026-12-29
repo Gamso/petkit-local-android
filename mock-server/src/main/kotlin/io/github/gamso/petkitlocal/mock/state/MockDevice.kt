@@ -69,6 +69,9 @@ class MockDevice(
      */
     var bleSecret: String? = null
 
+    /** An accessory's firmware, "1.111", once a phone has uploaded what the fountain answered; null before. */
+    var bleFirmware: String? = null
+
     /** The `work_time` of every drink record uploaded for this accessory: a record's identity. */
     val drinkRecords: MutableMap<Long, Double> = mutableMapOf()
 
@@ -160,7 +163,7 @@ class MockDevice(
             transport = if (isAccessory) parent?.transport ?: "http" else transport,
             // A K3's readings ride on its parent's reports: it has no contact of its own.
             lastSeen = if (type == "k3") null else lastSeen,
-            firmware = if (isAccessory) null else firmware,
+            firmware = if (isAccessory) bleFirmware else firmware,
             isCamera = model.isCamera,
             talk = talk,
             // An accessory has no camera of its own: never.
