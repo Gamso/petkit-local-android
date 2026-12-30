@@ -611,7 +611,8 @@ class FountainViewModelTest {
 
             drinkSync.serverResult = ServerSync(pending = false, failure = ServerSyncFailure.NotFound)
             viewModel.onSyncDrinks()
-            assertTrue(viewModel.uiState.value.drinkSync.running)
+            runCurrent()
+            assertEquals(DrinkSyncStep.ServerReading, viewModel.uiState.value.drinkSync.step)
             advanceUntilIdle()
             assertEquals(
                 DrinkSyncStep.Failed(DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.NotFound)),
