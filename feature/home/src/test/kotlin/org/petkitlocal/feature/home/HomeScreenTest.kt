@@ -222,11 +222,11 @@ class HomeScreenTest {
 
         compose.onNodeWithText("Ma maison").assertExists()
         compose.onNodeWithText("Bac à déchets plein · Pura Max").assertExists()
-        compose.onAllNodesWithText("Visites aujourd'hui", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("Passages aujourd'hui", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithText("Au repos", useUnmergedTree = true).onFirst().assertExists()
         compose.onNodeWithText("Nettoyage", useUnmergedTree = true).assertExists()
         scrollTo("Mochi")
-        compose.onNodeWithText("4,3${NBSP}kg · 2 visites", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("4,3${NBSP}kg · 2 passages", useUnmergedTree = true).assertExists()
     }
 
     private companion object {
