@@ -198,6 +198,19 @@ private fun LazyListScope.homeContent(overview: HomeOverview, navigation: HomeNa
     if (overview.alerts.isNotEmpty()) {
         item(key = "alerts") { AlertList(overview, navigation) }
     }
+    // One row, before the grid: under it, a household with many devices had to scroll to its pets.
+    if (overview.pets.isNotEmpty()) {
+        item(key = "pets-title") {
+            SectionTitle(stringResource(R.string.home_pets)) {
+                PkButton(
+                    stringResource(R.string.home_pets_see_all),
+                    onClick = navigation.onOpenPets,
+                    style = PkButtonStyle.Text,
+                )
+            }
+        }
+        item(key = "pets") { PetsRow(overview, navigation) }
+    }
     if (overview.devices.isNotEmpty()) {
         item(key = "devices-title") { SectionTitle(stringResource(R.string.home_devices)) }
         val petColors = overview.pets.associate { it.pet.id to it.colorIndex }
@@ -223,18 +236,6 @@ private fun LazyListScope.homeContent(overview: HomeOverview, navigation: HomeNa
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-    }
-    if (overview.pets.isNotEmpty()) {
-        item(key = "pets-title") {
-            SectionTitle(stringResource(R.string.home_pets)) {
-                PkButton(
-                    stringResource(R.string.home_pets_see_all),
-                    onClick = navigation.onOpenPets,
-                    style = PkButtonStyle.Text,
-                )
-            }
-        }
-        item(key = "pets") { PetsRow(overview, navigation) }
     }
 }
 

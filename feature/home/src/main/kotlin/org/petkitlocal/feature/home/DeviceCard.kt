@@ -246,7 +246,8 @@ internal fun DayStrip(events: List<DayEvent>, petColors: Map<Long, Int>, modifie
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(STRIP_HEIGHT),
+                // No event yet: the axis alone, not the empty height of its bars.
+                .height(if (events.isEmpty()) AXIS_HEIGHT else STRIP_HEIGHT),
         ) {
             val barWidth = BAR_WIDTH.toPx()
             drawLine(
@@ -275,6 +276,7 @@ internal fun DayStrip(events: List<DayEvent>, petColors: Map<Long, Int>, modifie
 }
 
 private val STRIP_HEIGHT = 34.dp
+private val AXIS_HEIGHT = 1.dp
 private val BAR_WIDTH = 4.dp
 private val MIN_BAR = 8.dp
 private const val MINUTES_PER_DAY = 24 * 60
