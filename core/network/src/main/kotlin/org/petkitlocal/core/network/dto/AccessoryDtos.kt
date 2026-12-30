@@ -26,7 +26,7 @@ data class BleSyncDto(
     /** The fountain's clock counts from 2000-01-01 UTC: that instant in Unix seconds (946684800). */
     @SerialName("clock_epoch") val clockEpoch: Long,
     /** Set when petkit-local reads it over the server's Bluetooth; a server older than that sends none. */
-    @SerialName("server_sync") val serverSync: ServerSyncDto? = null,
+    @SerialName("server_sync") val serverSync: ServerSyncDto?,
 ) {
     override fun toString(): String = "BleSyncDto(id=$id, type=$type, mac=$mac, syncSupported=$syncSupported, " +
         "secret=${if (secret == null) "null" else "<redacted>"}, historyCursor=$historyCursor, " +
