@@ -1,5 +1,6 @@
 package org.petkitlocal.core.designsystem.component
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +30,7 @@ enum class PkButtonStyle {
     /** The one main action of a screen or sheet: filled with the accent. */
     Primary,
 
-    /** Any other action: a muted tile. */
+    /** Any other action: a muted tile with an edge, so it shows on the page as well as on a card. */
     Secondary,
 
     /** Confirms something that cannot be undone (sign out, a destructive device action). */
@@ -64,6 +65,7 @@ fun PkButton(
         shape = PkTheme.shapes.button,
         color = container,
         contentColor = content,
+        border = if (style == PkButtonStyle.Secondary) BorderStroke(1.dp, colors.outline) else null,
         modifier = modifier
             .defaultMinSize(minHeight = PkTheme.spacing.minTouchTarget)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
