@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -160,24 +161,53 @@ private fun DayCell(
     }
 }
 
-/** The device and pet pickers, then the filter chips (single-select, "all" first). */
+/**
+ * The device and pet pickers, and under them the kind chips (single-select, "all" first): on one
+ * row, the pickers alone filled a phone's width and hid the kinds.
+ */
 @Composable
-internal fun FilterRow(
+internal fun Filters(
     state: HistoryUiState,
     callbacks: HistoryCallbacks,
     labels: ServerLabels,
     modifier: Modifier = Modifier,
 ) {
+    val deviceChoice = state.devices.size > 1 || state.query.deviceId != null
+    Column(verticalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs), modifier = modifier) {
+        // The pickers first: a History opened from a device's page shows which device at once.
+        if (deviceChoice || state.pets.isNotEmpty()) Pickers(state, callbacks, deviceChoice)
+        ScrollingRow {
+            HistoryUiState.CATEGORIES.forEach { category ->
+                val key = category?.key ?: ALL
+                PkFilterChip(
+                    label = labels.filter(key),
+                    selected = state.query.category == category,
+                    onClick = { callbacks.onCategory(category) },
+                    modifier = Modifier.testTag(HistoryTestTags.filter(key)),
+                )
+            }
+        }
+    }
+}
+
+/** One line of chips from edge to edge, scrolling sideways when it does not fit. */
+@Composable
+private fun ScrollingRow(content: @Composable RowScope.() -> Unit) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(PkTheme.spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = PkTheme.spacing.gutter),
-    ) {
-        // The pickers first: a History opened from a device's page shows which device at once.
-        if (state.devices.size > 1 || state.query.deviceId != null) {
+        content = content,
+    )
+}
+
+@Composable
+private fun Pickers(state: HistoryUiState, callbacks: HistoryCallbacks, deviceChoice: Boolean) {
+    ScrollingRow {
+        if (deviceChoice) {
             PickerChip(
                 label = state.device?.modelName ?: if (state.query.deviceId != null) {
                     stringResource(R.string.history_unknown_device)
@@ -200,15 +230,6 @@ internal fun FilterRow(
                 options =
                     listOf(null to stringResource(R.string.history_all_pets)) + state.pets.map { it.id to it.name },
                 onPick = callbacks.onPet,
-            )
-        }
-        HistoryUiState.CATEGORIES.forEach { category ->
-            val key = category?.key ?: ALL
-            PkFilterChip(
-                label = labels.filter(key),
-                selected = state.query.category == category,
-                onClick = { callbacks.onCategory(category) },
-                modifier = Modifier.testTag(HistoryTestTags.filter(key)),
             )
         }
     }
