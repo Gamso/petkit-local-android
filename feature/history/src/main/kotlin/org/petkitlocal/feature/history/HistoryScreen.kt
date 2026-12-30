@@ -166,7 +166,7 @@ private fun HistoryList(uiState: HistoryUiState, callbacks: HistoryCallbacks) {
                 modifier = Modifier.padding(horizontal = PkTheme.spacing.xs),
             )
         }
-        item(key = "filters") { FilterRow(uiState, callbacks, rememberServerLabels()) }
+        item(key = "filters") { Filters(uiState, callbacks, rememberServerLabels()) }
         // With nothing cached, the error view says it all: no banner about last known data.
         if (uiState.offline && !uiState.failedEmpty) {
             item(key = "offline") { PkOfflineBanner(Modifier.padding(horizontal = gutter)) }

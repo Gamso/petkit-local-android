@@ -4,7 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,7 +47,7 @@ class HomeScreenTest {
     }
 
     private fun scrollTo(text: String) {
-        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true))
+        compose.onNodeWithTag(HomeTestTags.LIST).performScrollToNode(hasText(text, substring = true))
     }
 
     @Test
@@ -108,6 +109,15 @@ class HomeScreenTest {
         compose.onNodeWithText("Offline", useUnmergedTree = true).assertExists()
         // The unknown kind. (The Pura Air has no card: its level is on its litter box's page.)
         scrollTo("Nothing to report")
+    }
+
+    @Test
+    fun `the pets come before the devices`() {
+        show(HomeFixtures.content)
+
+        val pets = compose.onNodeWithText("Pets").getUnclippedBoundsInRoot()
+        val devices = compose.onNodeWithText("Devices").getUnclippedBoundsInRoot()
+        assertTrue("pets at ${pets.top}, devices at ${devices.top}", pets.top < devices.top)
     }
 
     @Test
@@ -212,11 +222,11 @@ class HomeScreenTest {
 
         compose.onNodeWithText("Ma maison").assertExists()
         compose.onNodeWithText("Bac à déchets plein · Pura Max").assertExists()
-        compose.onAllNodesWithText("Visites aujourd'hui", useUnmergedTree = true).assertCountEquals(2)
+        compose.onAllNodesWithText("Passages aujourd'hui", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithText("Au repos", useUnmergedTree = true).onFirst().assertExists()
         compose.onNodeWithText("Nettoyage", useUnmergedTree = true).assertExists()
         scrollTo("Mochi")
-        compose.onNodeWithText("4,3${NBSP}kg · 2 visites", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("4,3${NBSP}kg · 2 passages", useUnmergedTree = true).assertExists()
     }
 
     private companion object {

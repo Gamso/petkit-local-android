@@ -18,7 +18,7 @@
     </plurals>
     <string name="home_fewer_alerts">Afficher moins</string>
 
-    <string name="home_visits_today">Visites aujourd\'hui</string>
+    <string name="home_visits_today">Passages aujourd\'hui</string>
     <string name="home_served_today">Servi aujourd\'hui</string>
     <string name="home_drinks_today">Boissons aujourd\'hui</string>
     <string name="home_water">Eau</string>
@@ -66,9 +66,9 @@
     <string name="home_consumable_battery">Batterie</string>
 
     <plurals name="home_pet_visits">
-        <item quantity="one">%1$d visite</item>
-        <item quantity="many">%1$d visites</item>
-        <item quantity="other">%1$d visites</item>
+        <item quantity="one">%1$d passage</item>
+        <item quantity="many">%1$d passages</item>
+        <item quantity="other">%1$d passages</item>
     </plurals>
     <string name="home_pet_line">%1$s · %2$s</string>
     <string name="home_notifications_blocked">Les notifications sont activées sur ce téléphone, mais aucune ne peut s\'afficher tant qu\'Android ne les autorise pas.</string>

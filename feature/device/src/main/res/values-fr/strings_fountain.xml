@@ -45,7 +45,7 @@
     </plurals>
     <string name="fountain_chart_title">Boissons de la journée</string>
     <string name="fountain_chart_empty">Aucune boisson aujourd\'hui.</string>
-    <string name="fountain_chart_empty_synced">Aucune boisson lue sur la fontaine aujourd\'hui. Une synchronisation Bluetooth rapporte ses derniers passages.</string>
+    <string name="fountain_chart_empty_synced">Aucune boisson lue sur la fontaine aujourd\'hui. Une synchronisation Bluetooth rapporte ses dernières boissons.</string>
     <plurals name="fountain_chart_description">
         <item quantity="one">Graphique de %1$d boisson aujourd\'hui, par heure et durée</item>
         <item quantity="many">Graphique de %1$d boissons aujourd\'hui, par heure et durée</item>
@@ -107,8 +107,8 @@
         <item quantity="other">%1$d sans durée connue, sur l\'axe</item>
     </plurals>
 
-    <!-- La synchronisation des passages d'une CTW3 par le Bluetooth du téléphone (issues #104, #122) : une ligne en haut de la page. -->
-    <string name="fountain_sync_button">Synchroniser les passages</string>
+    <!-- La synchronisation des boissons d'une CTW3 par le Bluetooth du téléphone (issues #104, #122) : une ligne en haut de la page. -->
+    <string name="fountain_sync_button">Synchroniser les boissons</string>
     <string name="fountain_sync_retry_label">Réessayer</string>
     <string name="fountain_sync_open_settings_label">Ouvrir les paramètres</string>
     <string name="fountain_sync_permission_reason">Pour trouver la fontaine, l\'application a besoin de l\'autorisation Appareils à proximité.</string>
@@ -129,21 +129,21 @@
     <string name="fountain_sync_server_not_read">petkit-local n\'a pas pu lire la fontaine</string>
     <string name="fountain_sync_progress">Synchronisation… %1$d %%</string>
     <plurals name="fountain_sync_read">
-        <item quantity="one">%1$d passage lu sur %2$d</item>
-        <item quantity="many">%1$d passages lus sur %2$d</item>
-        <item quantity="other">%1$d passages lus sur %2$d</item>
+        <item quantity="one">%1$d boisson lue sur %2$d</item>
+        <item quantity="many">%1$d boissons lues sur %2$d</item>
+        <item quantity="other">%1$d boissons lues sur %2$d</item>
     </plurals>
     <plurals name="fountain_sync_uploading">
-        <item quantity="one">Envoi de %1$d passage à petkit-local…</item>
-        <item quantity="many">Envoi de %1$d passages à petkit-local…</item>
-        <item quantity="other">Envoi de %1$d passages à petkit-local…</item>
+        <item quantity="one">Envoi de %1$d boisson à petkit-local…</item>
+        <item quantity="many">Envoi de %1$d boissons à petkit-local…</item>
+        <item quantity="other">Envoi de %1$d boissons à petkit-local…</item>
     </plurals>
     <plurals name="fountain_sync_done">
-        <item quantity="one">Terminé : %1$d nouveau passage</item>
-        <item quantity="many">Terminé : %1$d nouveaux passages</item>
-        <item quantity="other">Terminé : %1$d nouveaux passages</item>
+        <item quantity="one">Terminé : %1$d nouvelle boisson</item>
+        <item quantity="many">Terminé : %1$d nouvelles boissons</item>
+        <item quantity="other">Terminé : %1$d nouvelles boissons</item>
     </plurals>
-    <string name="fountain_sync_done_none">Terminé : aucun nouveau passage</string>
+    <string name="fountain_sync_done_none">Terminé : aucune nouvelle boisson</string>
     <string name="fountain_sync_bluetooth_unavailable">Pas de Bluetooth LE sur ce téléphone</string>
     <string name="fountain_sync_bluetooth_off">Bluetooth désactivé</string>
     <string name="fountain_sync_not_found">Fontaine introuvable</string>

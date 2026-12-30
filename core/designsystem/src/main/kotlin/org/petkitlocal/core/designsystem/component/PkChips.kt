@@ -52,7 +52,8 @@ fun PkFilterChip(label: String, selected: Boolean, onClick: () -> Unit, modifier
 
 /**
  * Shows an on/off mode from a switch entity (device header: auto clean, auto deodorize). The
- * state is written out ("On"/"Off") next to the dot. [onToggle] null makes it read-only.
+ * state is written out ("On"/"Off") next to the dot. Its edge keeps it apart from the header's
+ * tint, which is almost its own colour. [onToggle] null makes it read-only.
  */
 @Composable
 fun PkModeChip(label: String, on: Boolean, modifier: Modifier = Modifier, onToggle: ((Boolean) -> Unit)? = null) {
@@ -69,7 +70,8 @@ fun PkModeChip(label: String, on: Boolean, modifier: Modifier = Modifier, onTogg
             .defaultMinSize(minHeight = PkTheme.spacing.minTouchTarget)
             .clip(PkTheme.shapes.chip)
             .then(interactive)
-            .background(if (on) colors.accentContainer else colors.surfaceMuted)
+            .background(if (on) colors.accentContainer else colors.surface)
+            .border(1.dp, if (on) colors.accent else colors.outline, PkTheme.shapes.chip)
             .padding(horizontal = PkTheme.spacing.m),
     ) {
         Box(

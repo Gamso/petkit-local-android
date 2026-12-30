@@ -2,6 +2,7 @@ package org.petkitlocal.feature.history
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -135,6 +136,16 @@ class HistoryScreenTest {
         compose.onNode(hasText("Tigrou") and hasAnyAncestor(isPopup())).performClick()
 
         assertEquals(listOf("category:toileting", "category:null", "device:1002", "pet:2"), calls)
+    }
+
+    @Test
+    fun `the kinds have a row of their own, in view under the pickers`() {
+        show(HistoryFixtures.state())
+
+        val picker = compose.onNodeWithContentDescription("Show the history of: All devices").getUnclippedBoundsInRoot()
+        val all = compose.onNodeWithTag(HistoryTestTags.filter("all")).assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue("picker ends at ${picker.bottom}, chip starts at ${all.top}", all.top >= picker.bottom)
+        assertEquals(picker.left, all.left)
     }
 
     @Test

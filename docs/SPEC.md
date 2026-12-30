@@ -78,19 +78,19 @@ screen).
 - While notifications are on but Android 13+ does not let them show, a banner above the alerts
   says so, with "Allow" (Android's prompt, or its notification settings for the app once refused
   for good) and "Not now", which puts it away until the next sign-in; Settings keeps its prompt.
+- **Pets** row, after the alerts and any maintenance card: avatar, weight, visits today.
 - **Device grid**, two columns, one card per device:
   - name, and the model's product photo (the family's glyph without one). A device's name, here
     and everywhere in the app, is the full product name the server gives (`model_name`, "Pura
     Max 2"), or its `model` from a server that does not send one;
   - the family's headline figure: visits today for a litter box, portions served for a feeder, water level for a fountain;
-  - a 24-hour strip of the day's events;
+  - a 24-hour strip of the day's events, its axis alone while there is none;
   - a status band at the bottom: idle, busy, offline, error. An error shows in full. A part someone
     opened or took out is named ("the side cover is not closed") on the models where that was
     seen, here and wherever the fault shows; elsewhere the fault keeps the device's or the
     server's name for it.
 - **A litter box in maintenance** has a card of its own above the grid: since when, that it will
   not clean, and "Exit maintenance". Its status band is orange: a chosen state, not a fault.
-- **Pets** row: avatar, weight, visits today.
 - Pull to refresh. Live updates while open.
 
 ### 3 · Litter box
@@ -103,7 +103,8 @@ screen).
   - any other consumable the model reports.
 
   Each pill opens the matching setting or explanation, and its colour follows its state.
-- Live status line: idle, cleaning, pet inside, error with its label.
+- Live status line: idle, cleaning, pet inside, error with its label. How the device connects (MQTT,
+  HTTP) is in its settings only, here and on the other device pages.
 - **Today** card: visits and average duration, each with the change since yesterday as a neutral
   arrow and the amount ("↑ 2 since yesterday"); nothing when yesterday has no visit to compare with.
 - **24-hour chart**: one stem per visit, from the axis at its time up to its duration, capped with a
@@ -161,9 +162,9 @@ screen).
 
 ### 4 · History
 - Week strip to pick a local day (arrows to the weeks before, never past today).
-- Filter chips: all, then the server's own, single-select (`kind` of `GET /timeline`): pet,
-  toileting (visits), drinking, feeding (meals), cleaning, health alert, fault (alerts). A device
-  picker and a pet picker after them.
+- A device picker and a pet picker and, on a row of their own under them, the kind chips: all,
+  then the server's own, single-select (`kind` of `GET /timeline`): pet, toileting (visits),
+  drinking, feeding (meals), cleaning, health alert, fault (alerts).
 - Opened from a device's page, History shows that device; from Home, every device.
 - Timeline of cards, newest first, cursor-paginated (`GET /timeline`) into the cache, each with
   time, pet, device, weight, duration and media thumbnails. Empty, loading, error and offline

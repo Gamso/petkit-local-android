@@ -1,5 +1,6 @@
 package org.petkitlocal.core.ui.talk
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -102,6 +103,8 @@ private fun TalkButton(talk: TalkUiState, callbacks: TalkCallbacks) {
         shape = PkTheme.shapes.button,
         color = container,
         contentColor = content,
+        // Unavailable, it is a secondary button, with that style's edge (PkButton).
+        border = if (container == colors.surfaceMuted) BorderStroke(1.dp, colors.outline) else null,
         modifier = Modifier
             .defaultMinSize(minHeight = PkTheme.spacing.minTouchTarget)
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
