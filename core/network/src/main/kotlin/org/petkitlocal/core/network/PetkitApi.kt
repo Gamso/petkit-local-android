@@ -36,6 +36,7 @@ import org.petkitlocal.core.network.dto.PetUpdateRequestDto
 import org.petkitlocal.core.network.dto.PetWriteResponseDto
 import org.petkitlocal.core.network.dto.PetsSourceDto
 import org.petkitlocal.core.network.dto.PetsSourceRequestDto
+import org.petkitlocal.core.network.dto.ServerSyncDto
 import org.petkitlocal.core.network.dto.TimelinePageDto
 import org.petkitlocal.core.network.dto.TimezoneWriteRequestDto
 import org.petkitlocal.core.network.dto.TimezoneWriteResultDto
@@ -152,6 +153,10 @@ interface PetkitApi {
     /** Answers 409 `secret_unknown` / `secret_invalid` for a CTW3 whose pairing secret is not held. */
     @GET("accessories/{id}/ble-sync")
     suspend fun getAccessoryBleSync(@Path("id") id: Long): BleSyncDto
+
+    /** Has petkit-local read it now over the server's Bluetooth; 409 `server_sync_off` when it does not. */
+    @POST("accessories/{id}/sync")
+    suspend fun requestAccessorySync(@Path("id") id: Long): ServerSyncDto
 
     @POST("accessories/{id}/drinks")
     suspend fun uploadAccessoryDrinks(@Path("id") id: Long, @Body body: DrinkUploadRequestDto): DrinkUploadResultDto

@@ -69,6 +69,12 @@ class MockDevice(
      */
     var bleSecret: String? = null
 
+    /** petkit-local reads this accessory over the server's Bluetooth (`BleSync.server_sync`, petkit-local#254). */
+    var serverBluetooth: Boolean = false
+
+    /** The server's last reading of it, in Unix seconds; null for none. */
+    var serverReadAt: Long? = null
+
     /** An accessory's firmware, "1.111", once a phone has uploaded what the fountain answered; null before. */
     var bleFirmware: String? = null
 

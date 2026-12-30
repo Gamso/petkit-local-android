@@ -1,6 +1,7 @@
 package org.petkitlocal.core.domain.drinksync
 
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
@@ -27,6 +28,9 @@ sealed interface DrinkSyncStep {
         }
     }
 
+    /** petkit-local is reading the fountain over the server's Bluetooth. */
+    data object ServerReading : DrinkSyncStep
+
     /** Sending the [drinks] records newer than what the server holds. */
     data class Uploading(val drinks: Int) : DrinkSyncStep
 
@@ -50,18 +54,24 @@ sealed interface DrinkSyncFailure {
     /** The server says this accessory's history cannot be synced. */
     data object Unsupported : DrinkSyncFailure
 
+    /** petkit-local, reading the fountain itself, could not. */
+    data class ServerBluetooth(val reason: ServerSyncFailure) : DrinkSyncFailure
+
     /** Reaching the server failed: before the sync, or when uploading what was read. */
     data class Server(val error: DomainError) : DrinkSyncFailure
 }
 
 /**
- * Syncs one fountain's drink history (issue #104): checks the phone's Bluetooth, asks petkit-local
- * for the fountain's address and secret, runs PetKit's session with the fountain, uploads the
+ * Syncs one fountain's drink history (issue #104): asks petkit-local for the fountain's address and
+ * secret, checks the phone's Bluetooth, runs PetKit's session with the fountain, uploads the
  * records newer than what the server already holds, re-reads the timeline of the days they fall
  * on so History shows them, and records the success on this phone. The fountain's firmware, read in
  * the same session, goes up with them, or alone when there is nothing new.
  *
- * The caller has checked the Bluetooth permissions ([BluetoothAccess]). The secret lives only
+ * When petkit-local reads the fountain over the server's Bluetooth, it is asked to do so and waited
+ * for instead: the phone's Bluetooth is neither used nor needed.
+ *
+ * The caller has checked the Bluetooth permissions ([BluetoothAccess]) unless [byServer]. The secret lives only
  * for the session and is wiped after it, whatever happened.
  */
 class SyncDrinksUseCase @Inject constructor(
@@ -70,14 +80,36 @@ class SyncDrinksUseCase @Inject constructor(
     private val timeline: TimelineRepository,
     private val clock: Clock,
 ) {
+    private val server = ServerFountainReading(repository)
+
     operator fun invoke(accessoryId: Long): Flow<DrinkSyncStep> = channelFlow {
         send(DrinkSyncStep.Searching)
         send(sync(accessoryId) { send(it) })
     }
 
-    private suspend fun sync(accessoryId: Long, report: suspend (DrinkSyncStep) -> Unit): DrinkSyncStep {
-        val ready = prepare(accessoryId)
-        if (ready !is Preparation.Ready) return (ready as Preparation.Refused).step
+    /** Whether petkit-local reads this fountain itself, so the phone needs no Bluetooth permission. */
+    suspend fun byServer(accessoryId: Long): Boolean {
+        val info = (repository.bleSync(accessoryId) as? Outcome.Success)?.value
+        info?.secret?.wipe()
+        return info?.serverSync != null
+    }
+
+    private suspend fun sync(accessoryId: Long, report: suspend (DrinkSyncStep) -> Unit): DrinkSyncStep =
+        when (val ready = prepare(accessoryId)) {
+            is Preparation.Refused -> ready.step
+
+            is Preparation.Ready -> syncByPhone(ready, report)
+
+            Preparation.Server -> {
+                report(DrinkSyncStep.ServerReading)
+                when (val read = server.read(accessoryId)) {
+                    is Outcome.Failure -> DrinkSyncStep.Failed(DrinkSyncFailure.Server(read.error))
+                    is Outcome.Success -> serverResult(accessoryId, read.value)
+                }
+            }
+        }
+
+    private suspend fun syncByPhone(ready: Preparation.Ready, report: suspend (DrinkSyncStep) -> Unit): DrinkSyncStep {
         val read = try {
             bluetooth.readHistory(ready.info.mac, ready.secret) { progress -> report(progress.toStep()) }
         } finally {
@@ -92,21 +124,38 @@ class SyncDrinksUseCase @Inject constructor(
     private sealed interface Preparation {
         class Ready(val info: BleSyncInfo, val secret: FountainSecret) : Preparation
 
+        /** petkit-local reads the fountain itself. */
+        data object Server : Preparation
+
         class Refused(val step: DrinkSyncStep.Failed) : Preparation
     }
 
-    /** The phone's Bluetooth checked, then the server asked for the fountain's address and secret. */
+    private suspend fun serverResult(accessoryId: Long, sync: ServerSync): DrinkSyncStep {
+        val failure = if (sync.pending) ServerSyncFailure.Failed else sync.failure
+        if (failure != null) return DrinkSyncStep.Failed(DrinkSyncFailure.ServerBluetooth(failure))
+        if (sync.newDrinks > 0) {
+            val now = clock.instant()
+            refreshDays(listOf(now, now.minus(Duration.ofDays(1))))
+        }
+        repository.recordSync(accessoryId, clock.instant())
+        return DrinkSyncStep.Done(sync.newDrinks)
+    }
+
+    /** The server asked for the fountain's address and secret, then the phone's Bluetooth checked. */
     private suspend fun prepare(accessoryId: Long): Preparation {
         val off = when (bluetooth.availability()) {
             BluetoothAvailability.Unavailable -> FountainLinkFailure.BluetoothUnavailable
             BluetoothAvailability.Off -> FountainLinkFailure.BluetoothOff
             BluetoothAvailability.Ready -> null
         }
-        if (off != null) return Preparation.Refused(failed(off))
+        // Asked first even so: petkit-local may read the fountain itself.
         val answer = repository.bleSync(accessoryId)
         val info = (answer as? Outcome.Success)?.value
         val secret = info?.secret
+        if (off != null) secret?.wipe()
         return when {
+            info?.serverSync != null -> Preparation.Server
+            off != null -> Preparation.Refused(failed(off))
             answer is Outcome.Failure -> Preparation.Refused(DrinkSyncStep.Failed(serverFailure(answer.error)))
             info?.syncSupported != true -> Preparation.Refused(DrinkSyncStep.Failed(DrinkSyncFailure.Unsupported))
             secret == null -> Preparation.Refused(DrinkSyncStep.Failed(DrinkSyncFailure.SecretInvalid(null)))

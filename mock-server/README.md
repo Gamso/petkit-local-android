@@ -136,7 +136,10 @@ the commit recorded in `api/SOURCE`.
     /accessories/{id}/drinks` stores each plausible record not held yet as a drinking card on the
     accessory, timed by its stay and sent on `/ws`; a record held is a duplicate, an implausible
     one (out of its width, a negative stay, before 2020 or over a day ahead) skipped; 413 over
-    5000 records.
+    5000 records. While petkit-local reads the fountain itself (`server-bluetooth` below,
+    petkit-local#254), `ble-sync` has `server_sync` and no secret, and `POST
+    /accessories/{id}/sync` answers 202, its reading over by the next `ble-sync`; otherwise 409
+    `server_sync_off`.
   - A litter box says what its drum is doing (`cycle`, petkit-local#197) and how the last cycle
     ended (`last_cycle`), each change with a `device` message. `pause` and `resume` stop and
     finish the cycle under way; `typical_duration_sec` is null until a cycle of that mode was
@@ -336,6 +339,7 @@ Under `/mock`, no authentication, JSON in and out. It is meant for the app's end
 | `PUT /mock/devices/{id}/supports-ai` | `supports_ai`: boolean | Sets whether the device recognises pets, with a `device` message. 400 for an accessory (always false). |
 | `PUT /mock/devices/{id}/transport` | `transport`: `mqtt` or `http` | Moves a device (not an accessory) to that transport, with `device` messages for it and the accessories it relays: an accessory is written only through a parent on MQTT. Back online after `offline`, a device returns to its seeded transport. |
 | `PUT /mock/devices/{id}/ble-secret` | `secret`: 16 hex digits, or `null` | The pairing secret petkit-local holds for a Bluetooth accessory; `null` holds none, so the CTW3's `ble-sync` answers 409 `secret_unknown`. A reset gives it back. 400 for a WiFi device. |
+| `PUT /mock/devices/{id}/server-bluetooth` | `enabled`: boolean | Has petkit-local read a CTW3 over the server's Bluetooth, so the phone asks `/sync` instead of connecting. 400 for any other device. |
 | `PUT /mock/devices/{id}/state` | `{"<value_path>": value, ...}` | Sets raw state behind any entity, for example `{"consumables.liquid": 5}`. |
 | `POST /mock/clock/advance` | `seconds` | Moves the fake clock forward, for session expiry and lockouts. |
 | `GET /mock/sessions` | | Live sessions, with the notification `kinds` each chose. |

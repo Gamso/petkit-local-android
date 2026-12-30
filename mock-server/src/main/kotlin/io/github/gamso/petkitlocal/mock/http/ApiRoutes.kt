@@ -18,6 +18,7 @@ import io.github.gamso.petkitlocal.mock.api.Info
 import io.github.gamso.petkitlocal.mock.api.LoginResponse
 import io.github.gamso.petkitlocal.mock.api.NotificationSettings
 import io.github.gamso.petkitlocal.mock.api.Ok
+import io.github.gamso.petkitlocal.mock.api.ServerSync
 import io.github.gamso.petkitlocal.mock.api.TimelinePage
 import io.github.gamso.petkitlocal.mock.api.TimezoneWriteResult
 import io.github.gamso.petkitlocal.mock.api.WriteResult
@@ -32,6 +33,7 @@ import io.github.gamso.petkitlocal.mock.state.World
 import io.github.gamso.petkitlocal.mock.state.addDeferredFeed
 import io.github.gamso.petkitlocal.mock.state.bleSync
 import io.github.gamso.petkitlocal.mock.state.deleteDeferredFeed
+import io.github.gamso.petkitlocal.mock.state.requestServerSync
 import io.github.gamso.petkitlocal.mock.state.runAction
 import io.github.gamso.petkitlocal.mock.state.setEntity
 import io.github.gamso.petkitlocal.mock.state.setTimezone
@@ -327,6 +329,11 @@ private fun Route.accessoryRoutes(world: World) {
         val sync = synchronized(world.lock) { world.bleSync(device) }
         call.response.header(HttpHeaders.CacheControl, "no-store")
         call.respondJson(BleSync.serializer(), sync)
+    }
+    post("/accessories/{id}/sync") {
+        val device = world.accessoryOr404(call)
+        val sync = synchronized(world.lock) { world.requestServerSync(device) }
+        call.respondJson(ServerSync.serializer(), sync, HttpStatusCode.Accepted)
     }
     post("/accessories/{id}/drinks") {
         val device = world.accessoryOr404(call)

@@ -554,6 +554,20 @@ class ContractTest {
             assertEquals(404, api.post(drinks, "/accessories/99/drinks", """{"records":[]}""").status)
             assertEquals(401, api.post(drinks, "/accessories/${Seed.CTW3}/drinks", """{"records":[]}""", token = null).status)
 
+            // Read by the server itself: no secret for the phone, which asks for a reading instead.
+            val ask = "/accessories/{id}/sync"
+            assertEquals("server_sync_off", api.post(ask, "/accessories/${Seed.CTW3}/sync", null).error)
+            api.client.control(HttpMethod.Put, "/devices/${Seed.CTW3}/server-bluetooth", """{"enabled":true}""")
+            val served = api.get(sync, "/accessories/${Seed.CTW3}/ble-sync")
+            assertEquals(JsonNull, served["secret"])
+            assertEquals(false, served["server_sync"].jsonObject["pending"]!!.jsonPrimitive.boolean)
+            val asked = api.post(ask, "/accessories/${Seed.CTW3}/sync", null)
+            assertEquals(202, asked.status)
+            assertEquals(true, asked["pending"].jsonPrimitive.boolean)
+            assertEquals(404, api.post(ask, "/accessories/99/sync", null).status)
+            assertEquals(401, api.post(ask, "/accessories/${Seed.CTW3}/sync", null, token = null).status)
+            api.client.control(HttpMethod.Put, "/devices/${Seed.CTW3}/server-bluetooth", """{"enabled":false}""")
+
             // No secret held, then one that is not 8 bytes: each refused with its code.
             api.client.control(HttpMethod.Put, "/devices/${Seed.CTW3}/ble-secret", """{"secret":null}""")
             assertEquals("secret_unknown", api.get(sync, "/accessories/${Seed.CTW3}/ble-sync").error)

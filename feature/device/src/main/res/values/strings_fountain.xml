@@ -118,6 +118,14 @@
     <!-- The steps of a sync, in order. -->
     <string name="fountain_sync_searching">Searching for the fountain…</string>
     <string name="fountain_sync_connected">Connected over Bluetooth</string>
+    <!-- petkit-local reads the fountain over the server's own Bluetooth. -->
+    <string name="fountain_sync_server_reading">petkit-local is reading the fountain…</string>
+    <string name="fountain_sync_server_duration">Up to two minutes</string>
+    <string name="fountain_sync_server_bluetooth_unavailable">petkit-local cannot use its Bluetooth</string>
+    <string name="fountain_sync_server_bluetooth_hint">See Server Bluetooth on the fountain\'s page in petkit-local\'s panel.</string>
+    <string name="fountain_sync_server_not_found">petkit-local cannot find the fountain</string>
+    <string name="fountain_sync_server_not_found_hint">Out of the server\'s range, or something else is connected to it. Tap to retry</string>
+    <string name="fountain_sync_server_not_read">petkit-local could not read the fountain</string>
     <!-- %1$d: how much of the fountain's history has been read, 0 to 100. -->
     <string name="fountain_sync_progress">Syncing… %1$d %%</string>
     <!-- %1$d drinks read so far of the %2$d the fountain announced. -->

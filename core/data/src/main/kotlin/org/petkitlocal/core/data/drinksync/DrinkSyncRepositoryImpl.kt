@@ -14,15 +14,18 @@ import org.petkitlocal.core.domain.drinksync.DrinkSyncRepository
 import org.petkitlocal.core.domain.drinksync.DrinkUploadResult
 import org.petkitlocal.core.domain.drinksync.FountainSecret
 import org.petkitlocal.core.domain.drinksync.FountainVersion
+import org.petkitlocal.core.domain.drinksync.ServerSync
+import org.petkitlocal.core.domain.drinksync.ServerSyncFailure
 import org.petkitlocal.core.domain.map
 import org.petkitlocal.core.network.PetkitApi
 import org.petkitlocal.core.network.dto.AccessoryVersionDto
 import org.petkitlocal.core.network.dto.DrinkRecordUploadDto
 import org.petkitlocal.core.network.dto.DrinkUploadRequestDto
+import org.petkitlocal.core.network.dto.ServerSyncDto
 import org.petkitlocal.core.network.error.apiCall
 
 /**
- * The two sync routes (`/accessories/{id}/ble-sync`, `/accessories/{id}/drinks`) and the last
+ * The sync routes (`/accessories/{id}/ble-sync`, `/accessories/{id}/sync`, `/accessories/{id}/drinks`) and the last
  * success, kept on the phone. The secret goes from the answer straight into a [FountainSecret];
  * it is not cached, logged or written, and the answer is `Cache-Control: no-store`.
  */
@@ -38,8 +41,16 @@ class DrinkSyncRepositoryImpl @Inject constructor(private val api: PetkitApi, pr
             secret = FountainSecret.fromHex(dto.secret),
             historyCursor = dto.historyCursor,
             clockEpoch = dto.clockEpoch,
+            serverSync = dto.serverSync?.toDomain(),
         )
     }
+
+    override suspend fun requestServerSync(accessoryId: Long): Outcome<ServerSync> = apiCall {
+        api.requestAccessorySync(accessoryId)
+    }.map { it.toDomain() }
+
+    private fun ServerSyncDto.toDomain() =
+        ServerSync(pending = pending, failure = ServerSyncFailure.of(errorCode), newDrinks = newDrinks)
 
     override suspend fun uploadDrinks(
         accessoryId: Long,

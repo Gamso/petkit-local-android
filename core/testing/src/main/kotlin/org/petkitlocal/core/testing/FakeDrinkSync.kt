@@ -17,17 +17,31 @@ import org.petkitlocal.core.domain.drinksync.FountainLinkProgress
 import org.petkitlocal.core.domain.drinksync.FountainReadResult
 import org.petkitlocal.core.domain.drinksync.FountainSecret
 import org.petkitlocal.core.domain.drinksync.FountainVersion
+import org.petkitlocal.core.domain.drinksync.ServerSync
 
 /** The sync routes, scripted: [bleSyncResult] answers, every upload is kept and stored whole. */
 class FakeDrinkSyncRepository : DrinkSyncRepository {
     var bleSyncResult: Outcome<BleSyncInfo> = Outcome.Success(info())
     var uploadResult: ((List<DrinkRecord>) -> Outcome<DrinkUploadResult>)? = null
     val uploads = mutableListOf<List<DrinkRecord>>()
+
+    /** What petkit-local's own reading comes to, for [readByServer]; each request is counted. */
+    var serverResult = ServerSync(pending = false)
+    var serverRequests = 0
+
+    /** petkit-local reads the fountain itself: no secret for the phone. */
+    var readByServer = false
     val lastSyncs = MutableStateFlow<Map<Long, Instant>>(emptyMap())
 
     override suspend fun bleSync(accessoryId: Long): Outcome<BleSyncInfo> = when (val result = bleSyncResult) {
         // A fresh secret each time: the use case wipes the one it got.
-        is Outcome.Success -> Outcome.Success(result.value.copy(secret = FountainSecret.fromHex(SECRET)))
+        is Outcome.Success -> Outcome.Success(
+            if (readByServer) {
+                result.value.copy(secret = null, syncSupported = false, serverSync = serverResult)
+            } else {
+                result.value.copy(secret = FountainSecret.fromHex(SECRET))
+            },
+        )
 
         is Outcome.Failure -> result
     }
@@ -39,6 +53,11 @@ class FakeDrinkSyncRepository : DrinkSyncRepository {
     ): Outcome<DrinkUploadResult> {
         uploads += records
         return uploadResult?.invoke(records) ?: Outcome.Success(DrinkUploadResult(records.size, 0, 0, null))
+    }
+
+    override suspend fun requestServerSync(accessoryId: Long): Outcome<ServerSync> {
+        serverRequests++
+        return Outcome.Success(serverResult.copy(pending = true))
     }
 
     override fun observeLastSync(accessoryId: Long): Flow<Instant?> = lastSyncs.map { it[accessoryId] }
