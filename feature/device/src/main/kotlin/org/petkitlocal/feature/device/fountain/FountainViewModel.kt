@@ -186,13 +186,16 @@ class FountainViewModel @Inject constructor(
 
     /**
      * Syncs a CTW3's drinks as the page opens, as PetKit's app does, once the cache holds the
-     * fountain. Only when Android already allows Bluetooth: opening a page never asks for it.
+     * fountain. Only when Android already allows Bluetooth, or petkit-local reads the fountain
+     * itself: opening a page never asks for a permission.
      */
     private suspend fun syncOnOpen() {
         val device = pages().filterNotNull().first().device
+        if (!DrinkSyncRules.canSync(device)) return
+        val allowed = bluetoothAccess.granted() || syncDrinks.byServer(deviceId)
         // A tap that came first (or Android being asked) wins.
         val untouched = drinkSync.value.step == null && !drinkSync.value.running
-        if (untouched && DrinkSyncRules.canSync(device) && bluetoothAccess.granted()) startSync()
+        if (untouched && allowed) startSync()
     }
 
     fun onRefresh() {
@@ -274,16 +277,25 @@ class FountainViewModel @Inject constructor(
     /**
      * The sync line tapped: the fountain's history read over the phone's Bluetooth and sent to the
      * server, the line saying each step. Without the Bluetooth permissions, Android is asked first
-     * (the line says why); a tap while a sync runs does nothing.
+     * (the line says why), unless petkit-local reads the fountain itself; a tap while a sync runs
+     * does nothing.
      */
     fun onSyncDrinks() {
         if (drinkSync.value.running) return
-        if (!bluetoothAccess.granted()) {
-            drinkSync.update { it.copy(askingPermission = true, step = null) }
-            bluetoothRequests.trySend(Unit)
+        if (bluetoothAccess.granted()) {
+            startSync()
             return
         }
-        startSync()
+        drinkSync.update { it.copy(step = DrinkSyncStep.Searching) }
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            if (syncDrinks.byServer(deviceId)) {
+                collectSync()
+            } else {
+                drinkSync.update { it.copy(askingPermission = true, step = null) }
+                bluetoothRequests.trySend(Unit)
+            }
+        }
     }
 
     /** Android's answer about the Bluetooth permissions: allowed, the sync starts; refused, the line says so. */
@@ -300,10 +312,11 @@ class FountainViewModel @Inject constructor(
 
     private fun startSync() {
         syncJob?.cancel()
-        syncJob = viewModelScope.launch {
-            syncDrinks(deviceId).collect { step -> drinkSync.update { it.copy(step = step) } }
-        }
+        syncJob = viewModelScope.launch { collectSync() }
     }
+
+    private suspend fun collectSync() =
+        syncDrinks(deviceId).collect { step -> drinkSync.update { it.copy(step = step) } }
 
     /** A minute has passed: "Seen 2 min ago" counts it. */
     fun onTick() = local.update { it.copy(now = clock.instant()) }

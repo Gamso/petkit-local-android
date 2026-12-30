@@ -79,6 +79,7 @@ import org.petkitlocal.core.network.dto.PhotoQualityDto
 import org.petkitlocal.core.network.dto.PushMessageDto
 import org.petkitlocal.core.network.dto.PushRegistrationDto
 import org.petkitlocal.core.network.dto.ServedAmountsDto
+import org.petkitlocal.core.network.dto.ServerSyncDto
 import org.petkitlocal.core.network.dto.SessionDto
 import org.petkitlocal.core.network.dto.TimelineFilter
 import org.petkitlocal.core.network.dto.TimelineItemDto
@@ -117,6 +118,7 @@ class SchemaContractTest {
         "WriteResult" to WriteResultDto.serializer(),
         "ActionResult" to ActionResultDto.serializer(),
         "BleSync" to BleSyncDto.serializer(),
+        "ServerSync" to ServerSyncDto.serializer(),
         "DrinkUploadRequest" to DrinkUploadRequestDto.serializer(),
         "AccessoryVersion" to AccessoryVersionDto.serializer(),
         "DrinkRecordUpload" to DrinkRecordUploadDto.serializer(),

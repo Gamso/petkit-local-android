@@ -120,6 +120,13 @@
     <string name="fountain_sync_not_found_hint">Fermez l\'app PetKit. Touchez pour réessayer</string>
     <string name="fountain_sync_searching">Recherche de la fontaine…</string>
     <string name="fountain_sync_connected">Connecté en Bluetooth</string>
+    <string name="fountain_sync_server_reading">petkit-local lit la fontaine…</string>
+    <string name="fountain_sync_server_duration">Jusqu\'à deux minutes</string>
+    <string name="fountain_sync_server_bluetooth_unavailable">petkit-local ne peut pas utiliser son Bluetooth</string>
+    <string name="fountain_sync_server_bluetooth_hint">Voir Server Bluetooth sur la page de la fontaine, dans le panneau de petkit-local.</string>
+    <string name="fountain_sync_server_not_found">petkit-local ne trouve pas la fontaine</string>
+    <string name="fountain_sync_server_not_found_hint">Hors de portée du serveur, ou déjà connectée à autre chose. Touchez pour réessayer</string>
+    <string name="fountain_sync_server_not_read">petkit-local n\'a pas pu lire la fontaine</string>
     <string name="fountain_sync_progress">Synchronisation… %1$d %%</string>
     <plurals name="fountain_sync_read">
         <item quantity="one">%1$d passage lu sur %2$d</item>

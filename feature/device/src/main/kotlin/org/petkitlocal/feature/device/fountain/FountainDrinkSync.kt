@@ -41,6 +41,7 @@ import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.drinksync.DrinkSyncFailure
 import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
+import org.petkitlocal.core.domain.drinksync.ServerSyncFailure
 import org.petkitlocal.feature.device.R
 import org.petkitlocal.feature.device.common.currentLocale
 import org.petkitlocal.feature.device.common.errorText
@@ -184,6 +185,8 @@ private fun stepText(step: DrinkSyncStep, nearby: Boolean): String = when (step)
 
     is DrinkSyncStep.Reading -> stringResource(R.string.fountain_sync_progress, step.percent)
 
+    DrinkSyncStep.ServerReading -> stringResource(R.string.fountain_sync_server_reading)
+
     is DrinkSyncStep.Uploading -> pluralStringResource(R.plurals.fountain_sync_uploading, step.drinks, step.drinks)
 
     is DrinkSyncStep.Done -> if (step.newDrinks == 0) {
@@ -211,6 +214,8 @@ private fun failureText(reason: DrinkSyncFailure, nearby: Boolean): String = whe
 
     DrinkSyncFailure.Unsupported -> stringResource(R.string.fountain_sync_unsupported)
 
+    is DrinkSyncFailure.ServerBluetooth -> stringResource(SERVER_FAILURE_TEXTS.getValue(reason.reason))
+
     is DrinkSyncFailure.Server -> stringResource(R.string.fountain_sync_server_failed, errorText(reason.error))
 }
 
@@ -227,6 +232,16 @@ private val LINK_FAILURE_TEXTS: Map<FountainLinkFailure, Int> = mapOf(
     FountainLinkFailure.ConnectionLost to R.string.fountain_sync_connection_lost,
 )
 
+/** What each way petkit-local's own reading failed says. */
+private val SERVER_FAILURE_TEXTS: Map<ServerSyncFailure, Int> = mapOf(
+    ServerSyncFailure.BluetoothUnavailable to R.string.fountain_sync_server_bluetooth_unavailable,
+    ServerSyncFailure.NotFound to R.string.fountain_sync_server_not_found,
+    ServerSyncFailure.SecretUnknown to R.string.fountain_sync_secret_unknown,
+    ServerSyncFailure.SecretRefused to R.string.fountain_sync_secret_refused,
+    ServerSyncFailure.LinkLost to R.string.fountain_sync_connection_lost,
+    ServerSyncFailure.Failed to R.string.fountain_sync_server_not_read,
+)
+
 /**
  * The line's second row: how many drinks have come while reading; otherwise what a tap does
  * after a failure (with the server's own words about a pairing key, when it gave some), then
@@ -238,6 +253,7 @@ private fun detailText(state: DrinkSyncState, today: LocalDate, zone: ZoneId): S
     if (step is DrinkSyncStep.Reading) {
         return pluralStringResource(R.plurals.fountain_sync_read, step.drinks, step.read, step.drinks)
     }
+    if (step == DrinkSyncStep.ServerReading) return stringResource(R.string.fountain_sync_server_duration)
     return listOfNotNull(failureHint(step), lastSyncText(state.lastSync, today, zone)).joinToString(" · ")
 }
 
@@ -249,7 +265,7 @@ private fun failureHint(step: DrinkSyncStep?): String? {
 
         reason is DrinkSyncFailure.SecretInvalid -> reason.message ?: stringResource(R.string.fountain_sync_secret_hint)
 
-        reason == DrinkSyncFailure.Link(FountainLinkFailure.SecretRefused) ->
+        reason in SECRET_FAILURES ->
             stringResource(R.string.fountain_sync_secret_hint)
 
         step.isPermissionRefused() -> stringResource(R.string.fountain_sync_open_settings)
@@ -257,9 +273,22 @@ private fun failureHint(step: DrinkSyncStep?): String? {
         reason == DrinkSyncFailure.Link(FountainLinkFailure.NotFound) ->
             stringResource(R.string.fountain_sync_not_found_hint)
 
+        reason == DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.BluetoothUnavailable) ->
+            stringResource(R.string.fountain_sync_server_bluetooth_hint)
+
+        reason == DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.NotFound) ->
+            stringResource(R.string.fountain_sync_server_not_found_hint)
+
         else -> stringResource(R.string.fountain_sync_retry)
     }
 }
+
+/** The failures a new pairing key mends, whoever read the fountain. */
+private val SECRET_FAILURES: Set<DrinkSyncFailure> = setOf(
+    DrinkSyncFailure.Link(FountainLinkFailure.SecretRefused),
+    DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.SecretUnknown),
+    DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.SecretRefused),
+)
 
 private fun DrinkSyncStep?.isPermissionRefused(): Boolean =
     ((this as? DrinkSyncStep.Failed)?.reason as? DrinkSyncFailure.Link)?.reason == FountainLinkFailure.PermissionMissing

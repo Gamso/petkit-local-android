@@ -25,10 +25,26 @@ data class BleSyncDto(
     @SerialName("history_cursor") val historyCursor: Long?,
     /** The fountain's clock counts from 2000-01-01 UTC: that instant in Unix seconds (946684800). */
     @SerialName("clock_epoch") val clockEpoch: Long,
+    /** Set when petkit-local reads it over the server's Bluetooth; a server older than that sends none. */
+    @SerialName("server_sync") val serverSync: ServerSyncDto? = null,
 ) {
     override fun toString(): String = "BleSyncDto(id=$id, type=$type, mac=$mac, syncSupported=$syncSupported, " +
-        "secret=${if (secret == null) "null" else "<redacted>"}, historyCursor=$historyCursor, clockEpoch=$clockEpoch)"
+        "secret=${if (secret == null) "null" else "<redacted>"}, historyCursor=$historyCursor, " +
+        "clockEpoch=$clockEpoch, serverSync=$serverSync)"
 }
+
+/** `ServerSync`: how petkit-local's own readings of an accessory go (`POST /accessories/{id}/sync`). */
+@Serializable
+data class ServerSyncDto(
+    /** A reading is running or about to; the rest is the one before it. */
+    @SerialName("pending") val pending: Boolean,
+    @SerialName("tried_at") val triedAt: Long?,
+    @SerialName("ok_at") val okAt: Long?,
+    /** The last failure in English; [errorCode] is the same for the app to say. */
+    @SerialName("error") val error: String?,
+    @SerialName("error_code") val errorCode: String?,
+    @SerialName("new_drinks") val newDrinks: Int,
+)
 
 /** `DrinkUploadRequest`: at most 5000 records per upload. */
 @Serializable

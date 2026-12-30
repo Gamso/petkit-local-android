@@ -119,6 +119,9 @@ in CI fails the build if a feature imports a data-layer package.
     version (its answer to 200) goes up with the drinks, or alone when there are none; the app shows
     it once the server serves it back as the device's `firmware`, like any other's. The secret
     lives for one sync only (`FountainSecret`, zeroed after it, never logged or written).
+  - When petkit-local reads the fountain over the server's Bluetooth (`BleSync.server_sync`), the
+    phone never connects and needs no permission: `SyncDrinksUseCase` asks for a reading
+    (`POST /accessories/{id}/sync`) and polls `ble-sync` until it is over.
 - **Repositories**: single source of truth in Room for devices, pets and timeline pages.
   - REST refreshes write to Room.
   - WebSocket messages patch Room (`hello` replaces, `state` patches entity values, `timeline` upserts by id with

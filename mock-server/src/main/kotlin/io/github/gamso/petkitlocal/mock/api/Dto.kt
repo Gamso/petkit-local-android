@@ -218,6 +218,18 @@ data class BleSync(
     val secret: String?,
     @SerialName("history_cursor") val historyCursor: Long?,
     @SerialName("clock_epoch") val clockEpoch: Long,
+    @SerialName("server_sync") val serverSync: ServerSync?,
+)
+
+/** `ServerSync`: how the server's own readings of an accessory go. */
+@Serializable
+data class ServerSync(
+    val pending: Boolean,
+    @SerialName("tried_at") val triedAt: Long?,
+    @SerialName("ok_at") val okAt: Long?,
+    val error: String?,
+    @SerialName("error_code") val errorCode: String?,
+    @SerialName("new_drinks") val newDrinks: Int,
 )
 
 /** `DrinkUploadResult`. */

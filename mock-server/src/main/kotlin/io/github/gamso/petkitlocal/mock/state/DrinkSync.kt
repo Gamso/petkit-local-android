@@ -3,6 +3,7 @@ package io.github.gamso.petkitlocal.mock.state
 import io.github.gamso.petkitlocal.mock.api.ApiException
 import io.github.gamso.petkitlocal.mock.api.BleSync
 import io.github.gamso.petkitlocal.mock.api.DrinkUploadResult
+import io.github.gamso.petkitlocal.mock.api.ServerSync
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -34,7 +35,8 @@ private const val MAX_S16 = 32_767L
 
 /** `GET /accessories/{id}/ble-sync`. */
 fun World.bleSync(device: MockDevice): BleSync {
-    val supported = device.type in SYNCED_TYPES
+    val byServer = device.serverBluetooth
+    val supported = device.type in SYNCED_TYPES && !byServer
     val secret = device.bleSecret
     if (supported && secret == null) {
         throw ApiException(
@@ -53,10 +55,33 @@ fun World.bleSync(device: MockDevice): BleSync {
         mac = device.bleMac ?: "00:00:00:00:00:00",
         syncSupported = supported,
         secret = if (supported) secret else null,
-        historyCursor = if (supported) drinkCursor(device) else null,
+        historyCursor = if (supported || byServer) drinkCursor(device) else null,
         clockEpoch = CTW3_CLOCK_EPOCH,
+        serverSync = if (byServer) serverSync(device, pending = false) else null,
     )
 }
+
+/** `POST /accessories/{id}/sync`: the server's reading, over by the next `ble-sync`, with no new drink. */
+fun World.requestServerSync(device: MockDevice): ServerSync {
+    if (!device.serverBluetooth) {
+        throw ApiException(409, "server_sync_off", "petkit-local does not read this accessory over its own Bluetooth")
+    }
+    val asked = serverSync(device, pending = true)
+    device.serverReadAt = clock.now().toLong()
+    return asked
+}
+
+private fun serverSync(
+    device: MockDevice,
+    pending: Boolean,
+) = ServerSync(
+    pending = pending,
+    triedAt = device.serverReadAt,
+    okAt = device.serverReadAt,
+    error = null,
+    errorCode = null,
+    newDrinks = 0,
+)
 
 /** The newest record held, in Unix seconds. */
 private fun drinkCursor(device: MockDevice): Long? =

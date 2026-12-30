@@ -132,12 +132,54 @@ class SyncDrinksUseCaseTest {
     }
 
     @Test
-    fun `Bluetooth off or missing stops before asking the server`() = runTest {
+    fun `Bluetooth off or missing stops before the fountain, the secret wiped`() = runTest {
         bluetooth.availability = BluetoothAvailability.Off
         assertEquals(failure(FountainLinkFailure.BluetoothOff), sync(ACCESSORY).toList().last())
         bluetooth.availability = BluetoothAvailability.Unavailable
         assertEquals(failure(FountainLinkFailure.BluetoothUnavailable), sync(ACCESSORY).toList().last())
-        assertEquals(0, repository.bleSyncCalls)
+        assertNull(bluetooth.mac)
+        assertTrue(repository.secrets.all { it.bytes().contentEquals(ByteArray(FountainSecret.LENGTH)) })
+    }
+
+    @Test
+    fun `a fountain petkit-local reads itself is asked of it, the phone's Bluetooth left alone`() = runTest {
+        bluetooth.availability = BluetoothAvailability.Off
+        repository.server = ArrayDeque(
+            listOf(ServerSync(false), ServerSync(true), ServerSync(true), ServerSync(false, newDrinks = 3)),
+        )
+
+        val steps = sync(ACCESSORY).toList()
+
+        assertEquals(listOf(DrinkSyncStep.Searching, DrinkSyncStep.ServerReading, DrinkSyncStep.Done(3)), steps)
+        assertEquals(1, repository.serverRequests)
+        assertNull(bluetooth.mac)
+        assertTrue(repository.uploads.isEmpty())
+        assertEquals(listOf(LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 14)), timeline.refreshed)
+        assertEquals(now, repository.lastSync.value)
+        assertTrue(sync.byServer(ACCESSORY))
+    }
+
+    @Test
+    fun `petkit-local's failure is said, and one that never ends is a failure too`() = runTest {
+        repository.server = ArrayDeque(listOf(ServerSync(false), ServerSync(false, ServerSyncFailure.NotFound)))
+        assertEquals(serverFailure(ServerSyncFailure.NotFound), sync(ACCESSORY).toList().last())
+
+        repository.server = ArrayDeque(listOf(ServerSync(true)))
+        assertEquals(serverFailure(ServerSyncFailure.Failed), sync(ACCESSORY).toList().last())
+        assertNull(repository.lastSync.value)
+    }
+
+    @Test
+    fun `a code this app does not know is a plain failure, and none is none`() {
+        assertEquals(ServerSyncFailure.LinkLost, ServerSyncFailure.of("link_lost"))
+        assertEquals(ServerSyncFailure.Failed, ServerSyncFailure.of("brand_new"))
+        assertNull(ServerSyncFailure.of(null))
+    }
+
+    @Test
+    fun `a fountain the phone reads is not the server's`() = runTest {
+        assertEquals(false, sync.byServer(ACCESSORY))
+        assertArrayEquals(ByteArray(FountainSecret.LENGTH), repository.secrets.single().bytes())
     }
 
     @Test
@@ -212,6 +254,9 @@ class SyncDrinksUseCaseTest {
 
     private fun failure(reason: FountainLinkFailure) = DrinkSyncStep.Failed(DrinkSyncFailure.Link(reason))
 
+    private fun serverFailure(reason: ServerSyncFailure) =
+        DrinkSyncStep.Failed(DrinkSyncFailure.ServerBluetooth(reason))
+
     private fun info(cursor: Long?) = BleSyncInfo(
         id = ACCESSORY,
         mac = "AA:BB:CC:DD:EE:FF",
@@ -224,15 +269,29 @@ class SyncDrinksUseCaseTest {
     private inner class FakeRepository : DrinkSyncRepository {
         var info: BleSyncInfo = info(cursor = null)
         var bleSyncResult: Outcome<BleSyncInfo>? = null
-        var bleSyncCalls = 0
+        val secrets = mutableListOf<FountainSecret>()
+
+        /** petkit-local's own readings, as each `ble-sync` tells them, the last one for good; null for none. */
+        var server: ArrayDeque<ServerSync>? = null
+        var serverRequests = 0
         var uploadResult: Outcome<DrinkUploadResult>? = null
         val uploads = mutableListOf<List<DrinkRecord>>()
         val versions = mutableListOf<FountainVersion?>()
         val lastSync = MutableStateFlow<Instant?>(null)
 
         override suspend fun bleSync(accessoryId: Long): Outcome<BleSyncInfo> {
-            bleSyncCalls++
-            return bleSyncResult ?: Outcome.Success(info.copy(secret = FountainSecret.fromHex("123456789abcdef0")))
+            bleSyncResult?.let { return it }
+            server?.let {
+                val sync = if (it.size > 1) it.removeFirst() else it.first()
+                return Outcome.Success(info.copy(secret = null, syncSupported = false, serverSync = sync))
+            }
+            val secret = FountainSecret.fromHex("123456789abcdef0")!!.also(secrets::add)
+            return Outcome.Success(info.copy(secret = secret))
+        }
+
+        override suspend fun requestServerSync(accessoryId: Long): Outcome<ServerSync> {
+            serverRequests++
+            return Outcome.Success(ServerSync(pending = true))
         }
 
         override suspend fun uploadDrinks(

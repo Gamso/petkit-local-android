@@ -14,6 +14,10 @@ import org.petkitlocal.core.domain.model.DeviceFamily
  * 13.8.1 does (`PetkitBleClient`, `CTW3BleClient`): it gets the fountain's address and pairing
  * secret from petkit-local, runs PetKit's session with the fountain, and uploads the records,
  * which petkit-local stores as drinking cards on the accessory (petkit-local#141).
+ *
+ * Unless petkit-local reads the fountain over the SERVER's Bluetooth ([BleSyncInfo.serverSync],
+ * petkit-local#254): it takes one connection at a time, so the phone then leaves it alone and asks
+ * the server to read it.
  */
 
 /** Which devices the app offers to sync: a Bluetooth fountain the server can sync today. */
@@ -76,7 +80,42 @@ data class BleSyncInfo(
     val historyCursor: Long?,
     /** The fountain's clock's zero, in Unix seconds: 2000-01-01 UTC. */
     val clockEpoch: Long,
+    /** Set when petkit-local reads this fountain itself: the phone asks it to, and never connects. */
+    val serverSync: ServerSync? = null,
 )
+
+/** How petkit-local's own readings of a fountain are going, over the server's Bluetooth. */
+data class ServerSync(
+    /** A reading is running or about to; the rest is the one before it. */
+    val pending: Boolean,
+    /** Why the last one failed; null when it worked. */
+    val failure: ServerSyncFailure? = null,
+    /** Drinks the last one that worked stored for the first time. */
+    val newDrinks: Int = 0,
+)
+
+/** Why petkit-local could not read a fountain (`ServerSync.error_code`). */
+enum class ServerSyncFailure(val code: String) {
+    /** The server cannot use its Bluetooth: none, or not shared with petkit-local's container. */
+    BluetoothUnavailable("bluetooth_unavailable"),
+
+    /** Out of the server's range, or something else is connected to the fountain. */
+    NotFound("not_found"),
+
+    SecretUnknown("secret_unknown"),
+
+    SecretRefused("secret_refused"),
+
+    LinkLost("link_lost"),
+
+    /** Anything else, a code this app does not know included. */
+    Failed("failed"),
+    ;
+
+    companion object {
+        fun of(code: String?): ServerSyncFailure? = code?.let { known -> entries.find { it.code == known } ?: Failed }
+    }
+}
 
 /**
  * One drink as the fountain keeps it: [workTime] its `u32` seconds since its clock's zero, the
@@ -93,7 +132,7 @@ data class FountainVersion(val hardware: Int, val firmware: Int)
 /** What the server made of an upload. */
 data class DrinkUploadResult(val stored: Int, val duplicates: Int, val skipped: Int, val cursor: Long?)
 
-/** The two routes of a phone-side sync, and the last time one succeeded on this phone. */
+/** The routes of a drink sync, and the last time one succeeded on this phone. */
 interface DrinkSyncRepository {
     /**
      * The fountain's address and secret. A CTW3 whose secret the server does not hold fails with
@@ -111,6 +150,9 @@ interface DrinkSyncRepository {
         records: List<DrinkRecord>,
         version: FountainVersion? = null,
     ): Outcome<DrinkUploadResult>
+
+    /** Has petkit-local read the fountain now ([BleSyncInfo.serverSync]); [bleSync] says how it goes. */
+    suspend fun requestServerSync(accessoryId: Long): Outcome<ServerSync>
 
     /** When a sync of [accessoryId] last succeeded on this phone; null if never. */
     fun observeLastSync(accessoryId: Long): Flow<Instant?>

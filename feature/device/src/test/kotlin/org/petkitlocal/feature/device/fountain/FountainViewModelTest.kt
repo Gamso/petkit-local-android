@@ -32,6 +32,8 @@ import org.petkitlocal.core.domain.drinksync.DrinkSyncFailure
 import org.petkitlocal.core.domain.drinksync.DrinkSyncStep
 import org.petkitlocal.core.domain.drinksync.FountainLinkFailure
 import org.petkitlocal.core.domain.drinksync.ObserveLastDrinkSyncUseCase
+import org.petkitlocal.core.domain.drinksync.ServerSync
+import org.petkitlocal.core.domain.drinksync.ServerSyncFailure
 import org.petkitlocal.core.domain.drinksync.SyncDrinksUseCase
 import org.petkitlocal.core.domain.fountain.FountainLink
 import org.petkitlocal.core.domain.fountain.ObserveFountainUseCase
@@ -593,6 +595,31 @@ class FountainViewModelTest {
         advanceUntilIdle()
         assertEquals(DrinkSyncStep.Done(0), viewModel.uiState.value.drinkSync.step)
     }
+
+    @Test
+    fun `a fountain petkit-local reads itself is synced by it, Android never asked for Bluetooth`() =
+        runTest(main.dispatcher) {
+            devices.devices.value = listOf(FountainFixtures.ctw3, FountainFixtures.onlineRelay)
+            bluetoothGranted = false
+            drinkSync.readByServer = true
+            drinkSync.serverResult = ServerSync(pending = false, newDrinks = 2)
+            val viewModel = viewModel(3003L)
+            collect(viewModel)
+            advanceUntilIdle()
+            // As the page opens, then on a tap.
+            assertEquals(DrinkSyncStep.Done(2), viewModel.uiState.value.drinkSync.step)
+
+            drinkSync.serverResult = ServerSync(pending = false, failure = ServerSyncFailure.NotFound)
+            viewModel.onSyncDrinks()
+            assertTrue(viewModel.uiState.value.drinkSync.running)
+            advanceUntilIdle()
+            assertEquals(
+                DrinkSyncStep.Failed(DrinkSyncFailure.ServerBluetooth(ServerSyncFailure.NotFound)),
+                viewModel.uiState.value.drinkSync.step,
+            )
+            assertEquals(2, drinkSync.serverRequests)
+            assertTrue(bluetooth.macs.isEmpty())
+        }
 
     @Test
     fun `Bluetooth off, a missing secret and a refusal by the fountain are each the line's reason`() =

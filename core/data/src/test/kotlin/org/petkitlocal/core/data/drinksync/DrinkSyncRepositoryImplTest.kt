@@ -23,6 +23,8 @@ import org.petkitlocal.core.domain.Outcome
 import org.petkitlocal.core.domain.drinksync.DrinkRecord
 import org.petkitlocal.core.domain.drinksync.DrinkUploadResult
 import org.petkitlocal.core.domain.drinksync.FountainVersion
+import org.petkitlocal.core.domain.drinksync.ServerSync
+import org.petkitlocal.core.domain.drinksync.ServerSyncFailure
 import org.petkitlocal.core.network.PetkitApi
 import org.petkitlocal.core.network.PetkitHttpClient
 
@@ -80,6 +82,21 @@ class DrinkSyncRepositoryImplTest {
             info.secret!!.bytes(),
         )
         assertEquals("FountainSecret(<redacted>)", info.secret.toString())
+    }
+
+    @Test
+    fun `a fountain petkit-local reads itself carries how that goes, and no secret`() = runTest {
+        answer = 200 to """{"id":3003,"type":"ctw3","mac":"AA:BB:CC:DD:EE:FF","sync_supported":false,
+            "secret":null,"history_cursor":null,"clock_epoch":946684800,"server_sync":{"pending":false,
+            "tried_at":1763190000,"ok_at":null,"error":"not in range","error_code":"not_found","new_drinks":0}}"""
+        val info = (repository().bleSync(3003) as Outcome.Success).value
+        assertNull(info.secret)
+        assertEquals(ServerSync(pending = false, failure = ServerSyncFailure.NotFound), info.serverSync)
+
+        answer = 202 to """{"pending":true,"tried_at":null,"ok_at":null,"error":null,"error_code":null,
+            "new_drinks":0}"""
+        assertEquals(Outcome.Success(ServerSync(pending = true)), repository().requestServerSync(3003))
+        assertEquals("POST /app/v1/accessories/3003/sync", requests.last())
     }
 
     @Test

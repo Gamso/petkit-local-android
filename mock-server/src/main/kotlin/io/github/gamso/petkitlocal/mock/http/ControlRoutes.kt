@@ -11,6 +11,7 @@ import io.github.gamso.petkitlocal.mock.state.LiveViewer
 import io.github.gamso.petkitlocal.mock.state.MockDevice
 import io.github.gamso.petkitlocal.mock.state.PAUSE_REASONS
 import io.github.gamso.petkitlocal.mock.state.Reason
+import io.github.gamso.petkitlocal.mock.state.SYNCED_TYPES
 import io.github.gamso.petkitlocal.mock.state.Subscriber
 import io.github.gamso.petkitlocal.mock.state.TALK_VALUES
 import io.github.gamso.petkitlocal.mock.state.TalkHub
@@ -124,6 +125,7 @@ private val CONTROL_ROUTES =
         "PUT    /mock/devices/{id}/talk               {talk}  available | needs_patcher | device_unreachable | unsupported",
         "PUT    /mock/devices/{id}/supports-ai        {supports_ai}  true | false  (not an accessory)",
         "PUT    /mock/devices/{id}/transport          {transport}  mqtt | http  (a device, not an accessory; its accessories follow)",
+        "PUT    /mock/devices/{id}/server-bluetooth   {enabled: bool}  petkit-local reads this CTW3 itself",
         "PUT    /mock/devices/{id}/ble-secret         {secret: 16 hex | null}  a CTW3's pairing secret; null = none held",
         "POST   /mock/clock/advance                   {seconds}",
         "GET    /mock/sessions",
@@ -240,6 +242,14 @@ private fun Route.accessoryControl(world: World) {
             val secret = body.str("secret")
             if (secret == null && body["secret"] !is JsonNull) throw ApiException(400, "bad_request", "secret is a string or null")
             synchronized(world.lock) { device.bleSecret = secret }
+            call.ok()
+        }
+        put("/server-bluetooth") {
+            val device = world.controlDevice(call)
+            if (device.type !in SYNCED_TYPES) throw ApiException(400, "bad_request", "only a CTW3 is read by the server")
+            val enabled =
+                call.jsonBody().bool("enabled") ?: throw ApiException(400, "bad_request", """send {"enabled": true | false}""")
+            synchronized(world.lock) { device.serverBluetooth = enabled }
             call.ok()
         }
     }
