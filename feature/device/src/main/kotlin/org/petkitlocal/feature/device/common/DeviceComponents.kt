@@ -37,7 +37,6 @@ import org.petkitlocal.core.designsystem.theme.PkTheme
 import org.petkitlocal.core.domain.home.DeviceStatus
 import org.petkitlocal.core.domain.model.Device
 import org.petkitlocal.core.domain.model.DeviceFamily
-import org.petkitlocal.core.domain.model.DeviceTransport
 import org.petkitlocal.core.domain.model.Entity
 import org.petkitlocal.core.ui.ServerLabels
 import org.petkitlocal.feature.device.R
@@ -154,8 +153,9 @@ internal fun familyIcon(family: DeviceFamily): ImageVector = when (family) {
 }
 
 /**
- * The live status line (SPEC.md §5.3): a dot and the words (never the colour alone), then how
- * the device reaches the server and when it last did, which says how fast a command arrives.
+ * The live status line (SPEC.md §5.3): a dot and the words (never the colour alone), then when
+ * the device last reached the server; "Bluetooth" for an accessory, which reaches it through its
+ * relay. How any other device connects is in its settings: here it told most people nothing.
  * A page that says when the device was last seen elsewhere leaves it out ([showLastSeen]).
  */
 @Composable
@@ -186,13 +186,7 @@ fun DeviceStatusLine(
             Text(statusText(status, labels), style = PkTheme.typography.titleMedium, color = colors.onSurface)
         }
         val details = listOfNotNull(
-            // An accessory's transport is its parent's, which the relay line names.
-            when (device.transport.takeUnless { device.isAccessory }) {
-                null -> stringResource(R.string.device_transport_ble)
-                DeviceTransport.Mqtt -> stringResource(R.string.device_transport_mqtt)
-                DeviceTransport.Http -> stringResource(R.string.device_transport_http)
-                DeviceTransport.Unknown -> null
-            },
+            if (device.isAccessory) stringResource(R.string.device_transport_ble) else null,
             device.lastSeen?.takeIf { showLastSeen }?.let {
                 stringResource(R.string.device_last_seen, instantText(it, zone))
             },

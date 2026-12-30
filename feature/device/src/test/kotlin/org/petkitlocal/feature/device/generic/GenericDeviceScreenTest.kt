@@ -105,7 +105,8 @@ class GenericDeviceScreenTest {
 
         compose.onNodeWithText("EverSweet Ultra AI").assertIsDisplayed()
         compose.onNode(hasText("Idle") and hasAnyAncestor(hasTestTag(DeviceTestTags.STATUS))).assertIsDisplayed()
-        compose.onNodeWithText("Live link (MQTT)", substring = true).assertIsDisplayed()
+        // How it connects is in its settings, not here.
+        compose.onNodeWithText("MQTT", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Firmware 1.263").assertIsDisplayed()
         // Values in words and units: unreported, a temperature, an option label, a boolean.
         compose.onNodeWithText("Not reported").assertExists()
@@ -337,7 +338,6 @@ class GenericDeviceScreenTest {
         show(DeviceFixtures.generic(commands = DeviceFixtures.sent))
 
         compose.onNode(hasText("Au repos") and hasAnyAncestor(hasTestTag(DeviceTestTags.STATUS))).assertIsDisplayed()
-        compose.onNodeWithText("Liaison directe (MQTT)", substring = true).assertIsDisplayed()
         compose.onNodeWithText("En attente : l'appareil le prendra d'ici 10 s environ.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Réglages").assertIsDisplayed()
         compose.onNodeWithText("Plus").assertIsDisplayed()
